@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const temp = await mkdtemp(join(tmpdir(), 'list-browser-'));
+const chrome = process.env.CHROME || 'google-chrome';
+const types = { html: 'text/html', mjs: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
+const server = createServer(async (request, response) => {
+  const match = /^\/Hakaton-ASM\/(?:([a-z-]+\.(?:html|mjs|css|svg)))?$/.exec(request.url);
+  if (!match) {
+    response.writeHead(404).end();
+    return;
+  }
+  const file = match[1] || 'index.html';
+  try {
+    const data = await readFile(new URL('../' + file, import.meta.url));
+    response.writeHead(200, { 'Content-Type': types[file.split('.').at(-1)] + '; charset=utf-8' }).end(data);
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+
+const browser = spawn(chrome, [
+  '--headless', '--no-sandbox', '--disable-dev-shm-usage', '--no-first-run',
+  '--remote-debugging-port=0', '--user-data-dir=' + temp, 'about:blank'
+]);
+let socket;
+try {
+  let stderr = '';
+  browser.stderr.on('data', chunk => { stderr += chunk; });
+  const errors = [];
+  browser.on('error', error => errors.push(error));
+  await waitFor(() => {
+    if (errors.length) throw errors[0];
+    return /DevTools listening on (ws:\/\/[^\s]+)/.exec(stderr);
+  });
+  const endpoint = /DevTools listening on (ws:\/\/[^\s]+)/.exec(stderr)[1];
+  const targets = await (await fetch(new URL('/json/list', endpoint.replace('ws:', 'http:')))).json();
+  socket = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl);
+  await once(socket, 'open');
+
+  let requestId = 0;
+  const responses = new Map();
+  socket.addEventListener('message', ({ data }) => {
+    const response = JSON.parse(data);
+    responses.get(response.id)?.(response);
+  });
+  function send(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      const id = ++requestId;
+      responses.set(id, response => {
+        responses.delete(id);
+        if (response.error) reject(new Error(response.error.message));
+        else resolve(response.result);
+      });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async function evaluate(expression) {
+    const reply = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (reply.exceptionDetails) throw new Error(reply.exceptionDetails.exception?.description || reply.exceptionDetails.text);
+    return reply.result.value;
+  }
+  const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const query = expression => evaluate(expression);
+  async function fill(selector, value, event = 'input') {
+    await evaluate(`(() => {
+      const input = document.querySelector(${JSON.stringify(selector)});
+      input.value = ${JSON.stringify(value)};
+      input.dispatchEvent(new Event(${JSON.stringify(event)}, { bubbles: true }));
+    })()`);
+  }
+
+  await send('Page.enable');
+  await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/Hakaton-ASM/` });
+  await waitFor(() => query("document.querySelector('#document-title')?.textContent.includes('RC-цепи')"));
+  assert.equal(await query("document.querySelectorAll('.kind-formula math').length"), 1);
+  assert.equal(await query("document.querySelectorAll('#outline [style*=\"4\"]').length"), 1);
+  await fill('[data-field=expression]', 'sum(i=1,n,(a*b)/(g*h))');
+  assert.equal(await query("document.querySelectorAll('.kind-formula math mfrac').length"), 1);
+  await click('[data-action=detect-variables]');
+  assert(await query("Array.from(document.querySelectorAll('[data-field=variable-symbol]')).some(e => e.value === 'g')"));
+
+  await evaluate("Array.from(document.querySelectorAll('#outline button')).find(e => e.textContent.includes('Результаты моделирования')).click()");
+  await fill('[data-field=rows]', '100', 'change');
+  await fill('[data-field=cell][data-row="99"][data-col="1"]', 'КОНЕЦ ТАБЛИЦЫ');
+  await waitFor(() => query("document.querySelector('#save-status')?.dataset.state === 'saved'"));
+  await click('[data-action=preview]');
+  await waitFor(() => query("document.querySelectorAll('#preview-pane .print-table').length > 1"));
+  assert.equal(await query("Array.from(document.querySelectorAll('#preview-pane .print-table')).reduce((n, table) => n + table.querySelectorAll('tbody tr').length, 0)"), 99);
+  assert(await query("Array.from(document.querySelectorAll('#preview-pane .print-table')).slice(1).every(table => table.textContent.includes('Продолжение таблицы 1') && table.querySelector('thead th').textContent.length > 0)"));
+  assert(await query("document.querySelector('#preview-pane').textContent.includes('КОНЕЦ ТАБЛИЦЫ')"));
+  assert.equal(await query("document.querySelectorAll('#preview-pane .print-toc-row').length"), 7);
+  assert(await query("Array.from(document.querySelectorAll('#preview-pane .paper-content')).every(page => page.scrollHeight <= page.clientHeight + 1)"));
+
+  await evaluate('window.print = () => { window.__printed = true; }');
+  await click('[data-action=pdf]');
+  await waitFor(() => query('window.__printed'));
+  const pdf = await send('Page.printToPDF', { preferCSSPageSize: true, printBackground: true });
+  const bytes = Buffer.from(pdf.data, 'base64');
+  assert(bytes.subarray(0, 5).equals(Buffer.from('%PDF-')));
+  assert(bytes.length > 10000);
+  if (process.env.PDF_OUTPUT) await writeFile(process.env.PDF_OUTPUT, bytes);
+
+  await send('Page.reload');
+  await waitFor(() => query("document.querySelector('[data-field=cell][data-row=\"99\"][data-col=\"1\"]')?.value === 'КОНЕЦ ТАБЛИЦЫ'"));
+  await click('[data-action=new]');
+  assert.equal(await query("document.querySelectorAll('.template-card').length"), 4);
+  await click('[data-template=nir]');
+  assert(await query("document.querySelector('#outline').textContent.includes('Реферат')"));
+  console.log('Chrome passed: project route, formula edit, IndexedDB restore, four templates, multipage table, TOC and PDF.');
+} finally {
+  socket?.close();
+  if (browser.pid && browser.exitCode === null) {
+    browser.kill();
+    await once(browser, 'exit');
+  }
+  server.close();
+  await rm(temp, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+}
+
+async function waitFor(condition) {
+  for (let attempt = 0; attempt < 120; attempt++) {
+    if (await condition()) return;
+    await delay(100);
+  }
+  throw new Error('Timed out waiting for browser state.');
+}

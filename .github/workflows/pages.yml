@@ -38,12 +38,14 @@ jobs:
           assert(source.includes('\\subsubsection'));
           assert.equal(assets.length, 1);
           JS
-      - uses: actions/configure-pages@v5
+      - name: Browser smoke check
+        run: CHROME=google-chrome node tests/browser.mjs
       - name: Package website
         run: |
           mkdir -p dist
           cp index.html favicon.svg styles.css print.css ./*.mjs dist/
           touch dist/.nojekyll
+      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ./dist
