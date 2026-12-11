@@ -91,7 +91,7 @@ function linesAsTable(caption, header) {
   return { figure, body };
 }
 
-function findSplit(text, node, content) {
+function findSplit(text, node, content, boundary = ' ') {
   let left = 0;
   let right = text.length;
   while (left < right) {
@@ -100,8 +100,8 @@ function findSplit(text, node, content) {
     if (fits(content)) left = middle;
     else right = middle - 1;
   }
-  const lastSpace = text.lastIndexOf(' ', left);
-  return lastSpace > left * 0.7 ? lastSpace : left;
+  const lastBoundary = text.lastIndexOf(boundary, left);
+  return lastBoundary > left * 0.7 ? lastBoundary : left;
 }
 
 function createFigure(block, number, images) {
@@ -216,6 +216,24 @@ export async function makePaper(doc) {
       }
     }
 
+    function appendCode(text) {
+      let remaining = text.replace(/\r\n?/g, '\n');
+      while (remaining.length) {
+        const code = element('pre', 'print-code', remaining);
+        current.content.append(code);
+        if (fits(current.content)) break;
+        const split = findSplit(remaining, code, current.content, '\n');
+        if (split) {
+          code.textContent = remaining.slice(0, split);
+          remaining = remaining.slice(split).replace(/^\n/, '');
+        } else {
+          if (current.content.children.length === 1) throw new Error('Строка кода не помещается на странице.');
+          code.remove();
+        }
+        if (remaining.length) startPage();
+      }
+    }
+
     function appendTable(block, label) {
       const [header, ...rows] = block.rows;
       const title = 'Таблица ' + label + (block.caption ? ' — ' + block.caption : '');
@@ -277,6 +295,7 @@ export async function makePaper(doc) {
           walk(block.blocks);
         }
         if (block.type === 'text') for (const paragraph of paragraphs(block.text)) appendParagraph(paragraph);
+        if (block.type === 'code' && block.text.trim()) appendCode(block.text);
         if (block.type === 'figure' && block.src) append(createFigure(block, labels.get(block.id), images));
         if (block.type === 'formula' && block.expression.trim()) append(createEquation(block, labels.get(block.id)));
         if (block.type === 'table') appendTable(block, labels.get(block.id));

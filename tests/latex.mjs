@@ -37,6 +37,7 @@ for (const [name, template, titleCommand] of [
     theory.blocks.unshift(
       { ...makeBlock('figure'), src: figure.src, caption: 'Первый рисунок' },
       { ...makeBlock('table'), caption: 'Первая таблица', rows: [['Параметр'], ['А']] },
+      { ...makeBlock('code'), text: 'if (x < 2) {\n    // Проверка: # & % _\n    print(x);\n}' },
     );
     practice.blocks.unshift({ ...makeBlock('formula'), expression: formula.expression });
     table.rows.push(...Array.from({ length: 95 }, (_, row) => [String(row), 'Строка значения']));

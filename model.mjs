@@ -25,7 +25,7 @@ export const TEMPLATES = {
   },
 };
 
-const BLOCK_TYPES = ['section', 'text', 'figure', 'formula', 'table'];
+const BLOCK_TYPES = ['section', 'text', 'code', 'figure', 'formula', 'table'];
 
 const researchLayout = [
   ['Термины и определения'],
@@ -72,6 +72,7 @@ export function makeBlock(type, level = 1) {
       }
       return { ...block, title: sectionDefaults[level - 1], level, blocks: [] };
     case 'text':
+    case 'code':
       return { ...block, text: '' };
     case 'figure':
       return { ...block, caption: '', src: '' };
@@ -254,6 +255,7 @@ function readBlocks(items, expectedLevel, ids) {
         };
       }
       case 'text':
+      case 'code':
         return { ...block, text: readText(source.text) };
       case 'figure':
         return { ...block, caption: readText(source.caption), src: readImage(source.src) };
@@ -302,7 +304,7 @@ export function readDocument(input) {
 export function documentIndex(doc) {
   const sections = [];
   const labels = new Map();
-  const counts = { section: 0, text: 0, figure: 0, formula: 0, table: 0 };
+  const counts = { section: 0, text: 0, code: 0, figure: 0, formula: 0, table: 0 };
   const numbered = { figure: 0, formula: 0, table: 0 };
   const ranks = [0, 0, 0];
 

@@ -77,6 +77,17 @@
   text-indent: 0;
 }
 
+.print-code {
+  margin: 3mm 0;
+  padding: 2mm 3mm;
+  border: 1px solid #ccc;
+  font: normal 10pt/1.45 "Liberation Mono", Consolas, monospace;
+  text-indent: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+
 .print-titlepage {
   display: flex;
   box-sizing: border-box;

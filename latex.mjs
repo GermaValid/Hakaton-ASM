@@ -151,6 +151,21 @@ function textSource(block) {
   return (block.text ?? "").split(/\r?\n/u).map(line).filter(Boolean).join("\n\n");
 }
 
+function codeSource(block) {
+  if (!block.text.trim()) return "";
+  const lines = block.text.replace(/\t/g, "    ").split(/\r\n?|\n/u).map(row => {
+    const parts = row.match(/ +|[^ ]+/gu) ?? [];
+    return parts.map(part => part.startsWith(" ")
+      ? String.raw`\hspace*{${part.length * 0.525}em}\allowbreak{}`
+      : Array.from(part, escapeLatexText).join(String.raw`\allowbreak{}`)).join("");
+  });
+  return String.raw`\par\begingroup
+\small\ttfamily\raggedright
+\setlength{\parindent}{0pt}
+${lines.map(row => String.raw`\noindent\strut ${row}\par`).join("\n")}
+\endgroup`;
+}
+
 export function buildLatex(doc) {
   const assets = [];
   const pieces = [];
@@ -177,6 +192,7 @@ export function buildLatex(doc) {
 
       let body;
       if (block.type === "text") body = textSource(block);
+      if (block.type === "code") body = codeSource(block);
       if (block.type === "figure") body = figureSource(block, assets);
       if (block.type === "formula") body = formulaSource(block);
       if (block.type === "table") body = tableSource(block);

@@ -13,7 +13,8 @@ const upload = $('#import-file');
 const status = $('#save-status');
 const preview = $('#preview-pane');
 const printRoot = $('#print-root');
-const types = { text: 'Текст', figure: 'Рисунок', formula: 'Формула', table: 'Таблица', section: 'Сегмент' };
+const insertType = $('#insert-type');
+const types = { text: 'Текст', code: 'Код', figure: 'Рисунок', formula: 'Формула', table: 'Таблица', section: 'Сегмент' };
 const metadataFields = {
   title: 'Тема работы', faculty: 'Факультет', department: 'Кафедра',
   course: 'Дисциплина', number: 'Номер работы', variant: 'Номер варианта',
@@ -35,6 +36,8 @@ let saveRevision = 0;
 let printing = false;
 
 for (const node of document.querySelectorAll('[data-icon]')) node.innerHTML = icon(node.dataset.icon);
+insertType.innerHTML = Object.entries({ ...types, subsection: 'Подсегмент' })
+  .map(([type, label]) => `<option value="${type}">${label}</option>`).join('');
 
 function locate(id, blocks = doc.blocks, parent = null) {
   for (const [position, block] of blocks.entries()) {
@@ -67,13 +70,13 @@ function save() {
   });
 }
 
-function updateDocument(next, nextKey = newKey(), preferredSection) {
+function updateDocument(next, nextKey = newKey(), preferredBlock) {
   doc = next;
   key = nextKey;
   setPreference('active', key);
   const firstSection = documentIndex(doc).sections[0]?.id || 'root';
-  active = preferredSection === 'root' || preferredSection && locate(preferredSection)?.block.type === 'section'
-    ? preferredSection
+  active = preferredBlock === 'root' || locate(preferredBlock)
+    ? preferredBlock
     : firstSection;
   setPreference('section:' + key, active);
   editingText = new Set();
@@ -103,7 +106,7 @@ function field(label, fieldName, value, options = '') {
 }
 
 function renderOutline() {
-  const row = (id, label, level, number, glyph) => `<button class="nav-item outline-link${active === id ? ' active' : ''}" data-action="navigate" data-id="${esc(id)}" aria-current="${active === id}" style="--level:${level}">
+  const row = (id, label, level, number, glyph) => `<button class="nav-item outline-link" data-action="navigate" data-id="${esc(id)}" style="--level:${level}">
     <span class="outline-icon">${glyph ? icon(glyph, 15) : esc(number || '·')}</span><span>${esc(label)}</span>
   </button>`;
   outline.innerHTML = row('root', 'Документ', 0, '', 'file') + index.sections.map(section =>
@@ -137,18 +140,23 @@ function controls(block, position, length) {
   </span>`;
 }
 
-function sectionLink(block, position, length) {
+function renderSection(block, position, length) {
   const number = index.labels.get(block.id);
-  return `<article class="block kind-section sub-section" data-block="${esc(block.id)}">
-    <div class="block-header">
-      <button class="section-link" data-action="navigate" data-id="${esc(block.id)}">
-        <span class="block-icon">${icon('section')}</span>
-        <span>${esc([number, block.title].filter(Boolean).join(' ') || 'Сегмент без названия')}</span>
-        ${icon('chevron', 14)}
-      </button>
+  const id = esc(block.id);
+  return `<section class="notebook-section" data-level="${block.level}" aria-labelledby="heading-${id}">
+    <header class="notebook-section-header" data-block="${id}" tabindex="0">
+      <span class="block-icon">${icon('section')}</span>
+      <h${block.level + 1} class="section-name" id="heading-${id}" aria-label="${esc(block.title || 'Сегмент без названия')}">
+        ${number ? `<span class="section-number">${esc(number)}</span>` : ''}
+        <input data-field="section-title" aria-label="Название сегмента" value="${esc(block.title)}" placeholder="Название сегмента" maxlength="160">
+      </h${block.level + 1}>
       ${controls(block, position, length)}
+    </header>
+    <div class="section-content">
+      ${renderBlocks(block.blocks)}
+      ${renderAppendButtons(block)}
     </div>
-  </article>`;
+  </section>`;
 }
 
 function textBody(block) {
@@ -156,6 +164,10 @@ function textBody(block) {
     return `<textarea class="text-input" data-field="text" aria-label="Текст блока" placeholder="Напишите текст. Enter начинает новый абзац." rows="4">${esc(block.text)}</textarea>`;
   }
   return `<div class="text-preview" data-action="text-edit" role="button" tabindex="0" aria-label="Редактировать текст блока">${paragraphs(block.text).map(text => `<p>${esc(text)}</p>`).join('')}</div>`;
+}
+
+function codeBody(block) {
+  return `<textarea class="code-input" data-field="code" aria-label="Код блока" placeholder="Вставьте фрагмент кода" rows="4" spellcheck="false" autocapitalize="off">${esc(block.text)}</textarea>`;
 }
 
 function figureBody(block) {
@@ -227,14 +239,14 @@ function tableRow(cells, row) {
 }
 
 function renderBlock(block, position, length) {
-  if (block.type === 'section') return sectionLink(block, position, length);
+  if (block.type === 'section') return renderSection(block, position, length);
   const label = index.labels.get(block.id);
   const textIsOpen = block.type === 'text' && (editingText.has(block.id) || !block.text.trim());
   const textControls = block.type === 'text'
     ? iconButton(textIsOpen ? 'text-done' : 'text-edit', textIsOpen ? 'Готово' : 'Редактировать текст', textIsOpen ? 'check' : 'edit')
     : '';
-  const renderBody = { text: textBody, formula: formulaBody, figure: figureBody, table: tableBody }[block.type];
-  return `<article class="block kind-${block.type}" data-block="${esc(block.id)}">
+  const renderBody = { text: textBody, code: codeBody, formula: formulaBody, figure: figureBody, table: tableBody }[block.type];
+  return `<article class="block kind-${block.type}" data-block="${esc(block.id)}" tabindex="0" aria-label="${types[block.type]}">
     <div class="block-header">
       <span class="block-icon">${icon(block.type)}</span><span class="block-type">${types[block.type]}</span>
       <span class="block-number">${label ? '№ ' + label : ''}</span>${textControls}
@@ -244,23 +256,78 @@ function renderBlock(block, position, length) {
   </article>`;
 }
 
+function renderBlocks(blocks) {
+  return blocks.map((block, position) => renderBlock(block, position, blocks.length)).join('');
+}
+
+function renderAppendButtons(section) {
+  const canAddSection = !section || section.level < 4;
+  return `<div class="compact-insert" data-parent="${esc(section?.id || 'root')}" role="group" aria-label="Вставка в конец ${section ? 'сегмента' : 'документа'}">
+    ${Object.entries(types).filter(([type]) => type !== 'section' || canAddSection)
+      .map(([type, label]) => iconButton('append', 'Добавить ' + (type === 'section' && section ? 'подсегмент' : label.toLowerCase()), type, `data-type="${type}"`)).join('')}
+  </div>`;
+}
+
 function renderEditor() {
-  const current = locate(active)?.block;
-  const section = current?.type === 'section' ? current : null;
-  const blocks = section?.blocks || doc.blocks;
-  const heading = section ? `
-    <div class="section-heading">
-      <span class="section-designation">${icon('section')} ${esc(['', 'Сегмент первого рода', 'Сегмент второго рода', 'Сегмент третьего рода', 'Подсегмент'][section.level])}</span>
-      <div class="section-name">${index.labels.get(section.id) ? `<span class="section-number">${esc(index.labels.get(section.id))}</span>` : ''}<input data-field="section-title" data-id="${esc(section.id)}" aria-label="Название сегмента" value="${esc(section.title)}" placeholder="Название сегмента" maxlength="160"></div>
-    </div>` : `
-    <div class="section-heading">
-      <span class="section-designation">${icon('book')} Уровень документа</span><h2>Все сегменты</h2>
-    </div>`;
-  editor.innerHTML = heading + blocks.map((block, position) => renderBlock(block, position, blocks.length)).join('') + `
-    <div class="add-block" aria-label="Добавить блок"><span class="add-block-label">${icon('plus')} Добавить</span>
-      ${Object.entries(types).filter(([type]) => type !== 'section' || (section?.level || 0) < 4)
-      .map(([type, label]) => button('add', type === 'section' && section ? 'Подсегмент' : label, type, `data-type="${type}"`)).join('')}
-    </div>`;
+  editor.innerHTML = renderBlocks(doc.blocks) + renderAppendButtons();
+  renderSelection();
+}
+
+function blockElement(id) {
+  return editor.querySelector(`[data-block="${CSS.escape(id)}"]`);
+}
+
+function containingSection(selection) {
+  return selection?.block.type === 'section' ? selection.block : selection?.parent;
+}
+
+function sectionName(section) {
+  return section.title.trim() || 'Сегмент без названия';
+}
+
+function insertionPosition(type) {
+  const selection = locate(active);
+  const section = containingSection(selection);
+  if (type === 'section' && section) {
+    const owner = selection.block === section ? selection : locate(section.id);
+    return { blocks: owner.blocks, position: owner.position + 1, parent: owner.parent, hint: `После «${sectionName(section)}»` };
+  }
+  if (selection?.block.type === 'section') {
+    return { blocks: section.blocks, position: 0, parent: section, hint: `В начало «${sectionName(section)}»` };
+  }
+  if (selection) {
+    const blockLabel = [types[selection.block.type], index.labels.get(selection.block.id)].filter(Boolean).join(' ');
+    return { blocks: selection.blocks, position: selection.position + 1, parent: section, hint: `После блока «${blockLabel}»` };
+  }
+  return { blocks: doc.blocks, position: doc.blocks.length, parent: null, hint: 'В конец документа' };
+}
+
+function renderInsertContext() {
+  const section = containingSection(locate(active));
+  const nested = insertType.querySelector('[value="subsection"]');
+  if ((!section || section.level === 4) && nested.selected) insertType.value = 'section';
+  nested.disabled = !section || section.level === 4;
+  const hint = insertionPosition(insertType.value).hint;
+  const context = $('#insert-context');
+  context.textContent = hint;
+  context.title = hint;
+}
+
+function renderSelection() {
+  editor.querySelector('[data-selected]')?.removeAttribute('data-selected');
+  blockElement(active)?.setAttribute('data-selected', '');
+  const sectionId = containingSection(locate(active))?.id || 'root';
+  for (const link of outline.querySelectorAll('.outline-link')) {
+    link.setAttribute('aria-current', String(link.dataset.id === sectionId));
+  }
+  renderInsertContext();
+}
+
+function selectBlock(id) {
+  if (id === active) return;
+  active = id;
+  setPreference('section:' + key, active);
+  renderSelection();
 }
 
 function invalidatePaper() {
@@ -279,12 +346,13 @@ function render() {
 
 function applyView() {
   $('#editor-view').hidden = view !== 'edit';
+  $('#editor-toolbar').hidden = view !== 'edit';
   $('#preview-view').hidden = view !== 'preview';
   for (const button of document.querySelectorAll('.view-switch button')) {
     button.setAttribute('aria-pressed', String(button.dataset.action === view));
     button.classList.toggle('active', button.dataset.action === view);
   }
-  if (view === 'preview') updatePreview();
+  if (view === 'preview') updatePreview(containingSection(locate(active))?.id || 'root');
 }
 
 async function getPaper() {
@@ -323,42 +391,48 @@ function changed(rebuild = true) {
   save();
 }
 
-function navigate(id, reveal = false) {
+function navigate(id) {
   if (id !== 'root' && locate(id)?.block.type !== 'section') return;
-  active = id;
-  setPreference('section:' + key, id);
-  renderOutline();
-  if (view === 'preview') updatePreview(id);
-  else {
-    renderEditor();
-    if (reveal) requestAnimationFrame(() => editor.scrollIntoView({ block: 'nearest' }));
+  selectBlock(id);
+  if (view === 'preview') {
+    updatePreview(id);
+    return;
   }
+  const anchor = blockElement(id) || editor;
+  if (anchor !== editor) anchor.focus({ preventScroll: true });
+  anchor.scrollIntoView({ block: 'start' });
 }
 
-function appendBlock(type, atRoot) {
-  const parent = atRoot ? null : locate(active)?.block;
+function insertBlock(type, { blocks, position, parent }) {
   if (type === 'section' && (parent?.level || 0) >= 4) return;
   const newBlock = makeBlock(type, (parent?.level || 0) + 1);
-  (parent?.blocks || doc.blocks).push(newBlock);
-  if (type === 'section') {
-    active = newBlock.id;
-    setPreference('section:' + key, active);
-  }
+  blocks.splice(position, 0, newBlock);
+  active = newBlock.id;
+  setPreference('section:' + key, active);
   view = 'edit';
   changed();
-  const added = type === 'section' ? $('[data-field="section-title"]') :
-    [...editor.querySelectorAll('[data-block]')].find(node => node.dataset.block === newBlock.id)?.querySelector('textarea, input, select');
-  added?.focus();
+  const node = blockElement(newBlock.id);
+  const added = node.querySelector('textarea, input, select') || node;
+  added.focus({ preventScroll: true });
+  node.scrollIntoView({ block: 'nearest' });
   if (type === 'section') added?.select();
+}
+
+function appendBlock(type, sectionId) {
+  const parent = locate(sectionId)?.block;
+  const blocks = parent?.blocks || doc.blocks;
+  insertBlock(type, { blocks, position: blocks.length, parent });
 }
 
 function editText(id, edit) {
   if (edit) editingText.add(id);
   else editingText.delete(id);
-  renderEditor();
-  const item = [...editor.querySelectorAll('[data-block]')].find(node => node.dataset.block === id);
-  if (edit) item?.querySelector('textarea')?.focus();
-  else item?.querySelector('[data-action="text-edit"]')?.focus();
+  const { block, position, blocks } = locate(id);
+  blockElement(id).outerHTML = renderBlock(block, position, blocks.length);
+  renderSelection();
+  const item = blockElement(id);
+  if (edit) item.querySelector('textarea')?.focus();
+  else item.focus();
 }
 
 function openDialog(title, body, footer = '', onSubmit) {
@@ -496,6 +570,7 @@ function updateFormula(block, target) {
     entry.querySelector('.block-number').textContent = number ? '№ ' + number : '';
     entry.querySelector('.equation-number').textContent = number ? '(' + number + ')' : '';
   }
+  renderInsertContext();
 }
 
 function resizeTable(block, fieldName, value) {
@@ -506,10 +581,11 @@ function resizeTable(block, fieldName, value) {
   const containsData = block.rows.some((cells, row) => cells.some((cell, col) => (row >= rows || col >= columns) && cell.trim()));
   const resize = () => {
     block.rows = Array.from({ length: rows }, (_, row) => Array.from({ length: columns }, (_, col) => block.rows[row]?.[col] || ''));
-    changed();
+    blockElement(block.id).querySelector('.block-body').innerHTML = tableBody(block);
+    changed(false);
   };
   if (containsData) {
-    renderEditor();
+    blockElement(block.id).querySelector('.block-body').innerHTML = tableBody(block);
     openDialog('Уменьшить таблицу?', '<p>Ячейки, которые выходят за новые границы, содержат данные.</p>',
       `${button('close', 'Отмена', 'x')}<button class="btn btn-primary" type="submit">Уменьшить</button>`, resize);
   } else resize();
@@ -536,7 +612,10 @@ function setSidebar(expanded) {
 function removeBlock(result) {
   const remove = () => {
     result.blocks.splice(result.position, 1);
-    if (result.block.id === active) active = result.parent?.id || 'root';
+    if (!locate(active) && active !== 'root') {
+      active = result.blocks[result.position]?.id || result.blocks[result.position - 1]?.id || result.parent?.id || 'root';
+      setPreference('section:' + key, active);
+    }
     changed();
   };
   if (result.block.type === 'section' && result.block.blocks.length) {
@@ -584,11 +663,22 @@ document.addEventListener('click', async event => {
         break;
       }
       case 'theme': changeTheme(); break;
-      case 'navigate': navigate(target.dataset.id, target.closest('.sub-section') !== null); break;
-      case 'new-root': appendBlock('section', true); break;
-      case 'add': appendBlock(target.dataset.type, false); break;
-      case 'edit':
-      case 'preview': view = action; applyView(); break;
+      case 'navigate': navigate(target.dataset.id); break;
+      case 'new-root': appendBlock('section', 'root'); break;
+      case 'append': appendBlock(target.dataset.type, target.closest('[data-parent]').dataset.parent); break;
+      case 'insert': {
+        const type = insertType.value;
+        insertBlock(type === 'subsection' ? 'section' : type, insertionPosition(type));
+        break;
+      }
+      case 'edit': {
+        const returning = view === 'preview';
+        view = 'edit';
+        applyView();
+        if (returning) (blockElement(active) || editor).scrollIntoView({ block: 'start' });
+        break;
+      }
+      case 'preview': view = 'preview'; applyView(); break;
       case 'remove': if (result) removeBlock(result); break;
       case 'move': {
         if (!result) break;
@@ -597,6 +687,7 @@ document.addEventListener('click', async event => {
         if (neighbor < 0 || neighbor >= blocks.length) break;
         [blocks[position], blocks[neighbor]] = [blocks[neighbor], blocks[position]];
         changed();
+        blockElement(result.block.id)?.focus();
         break;
       }
       case 'text-edit':
@@ -629,7 +720,24 @@ document.addEventListener('click', async event => {
   }
 });
 
+insertType.addEventListener('change', () => { if (doc) renderInsertContext(); });
+
+for (const eventName of ['focusin', 'click']) {
+  editor.addEventListener(eventName, event => {
+    const node = event.target.closest('[data-block]');
+    if (node) selectBlock(node.dataset.block);
+  });
+}
+
 editor.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && event.target.matches('input, textarea')) {
+    const node = event.target.closest('[data-block]');
+    if (!node) return;
+    event.preventDefault();
+    if (event.target.dataset.field === 'text') editText(node.dataset.block, false);
+    else node.focus();
+    return;
+  }
   if (event.target.matches('.text-preview') && ['Enter', ' '].includes(event.key)) {
     event.preventDefault();
     event.target.click();
@@ -645,8 +753,12 @@ editor.addEventListener('input', event => {
   const row = Number(target.dataset.row);
   if (fieldName === 'section-title') {
     block.title = value;
+    target.closest('.section-name').setAttribute('aria-label', sectionName(block));
     index = documentIndex(doc);
     renderOutline();
+    renderSelection();
+  } else if (fieldName === 'code') {
+    block.text = value;
   } else if (['text', 'caption', 'expression'].includes(fieldName)) {
     block[fieldName] = value;
     if (fieldName === 'expression') updateFormula(block, target);
@@ -746,6 +858,6 @@ async function start() {
     }
   }
   const demo = makeDocument('lab', true);
-  updateDocument(demo, undefined, documentIndex(demo).sections.find(section => section.level === 2)?.id);
+  updateDocument(demo);
 }
 start();

@@ -90,18 +90,32 @@ try {
   await click(sidebarToggle);
   assert.equal(await query("document.querySelector('#sidebar').hidden"), false);
   assert.equal(await query("document.querySelectorAll('.kind-formula math').length"), 1);
+  assert.equal(await query("document.querySelectorAll('#editor .notebook-section').length"), 7);
+  assert.equal(await query("document.querySelectorAll('#editor .kind-figure, #editor .kind-table').length"), 2);
   assert.equal(await query("document.querySelectorAll('#outline [style*=\"4\"]').length"), 1);
   await fill('[data-field=expression]', 'sum(i=1,n,(a*b)/(g*h))');
   assert.equal(await query("document.querySelectorAll('.kind-formula math mfrac').length"), 1);
   await click('[data-action=detect-variables]');
   assert(await query("Array.from(document.querySelectorAll('[data-field=variable-symbol]')).some(e => e.value === 'g')"));
+  await click('.kind-formula');
+  await fill('#insert-type', 'code', 'change');
+  await click('[data-action=insert]');
+  assert(await query("document.querySelector('.kind-formula').nextElementSibling.matches('.kind-code[data-selected]')"));
+  const snippet = 'if (x < 2) {\n    print(x);\n}';
+  await fill('[data-field=code]', snippet);
+  await evaluate("document.querySelector('[data-field=code]').dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ctrlKey: true, key: 'Enter' }))");
+  assert(await query("document.activeElement.matches('.kind-code[data-selected]')"));
+  await evaluate("window.testFormula = document.querySelector('.kind-formula')");
 
   await evaluate("Array.from(document.querySelectorAll('#outline button')).find(e => e.textContent.includes('Результаты моделирования')).click()");
+  assert(await query("document.querySelector('.kind-formula') === window.testFormula"));
+  assert(await query("document.querySelector('[data-selected] input[data-field=section-title]').value.includes('Результаты моделирования')"));
   await fill('[data-field=rows]', '100', 'change');
   await fill('[data-field=cell][data-row="99"][data-col="1"]', 'КОНЕЦ ТАБЛИЦЫ');
   await waitFor(() => query("document.querySelector('#save-status')?.dataset.state === 'saved'"));
   await click('[data-action=preview]');
   await waitFor(() => query("document.querySelectorAll('#preview-pane .print-table').length > 1"));
+  assert.equal(await query("document.querySelector('#preview-pane .print-code').textContent"), snippet);
   assert.equal(await query("Array.from(document.querySelectorAll('#preview-pane .print-table')).reduce((n, table) => n + table.querySelectorAll('tbody tr').length, 0)"), 99);
   assert(await query("Array.from(document.querySelectorAll('#preview-pane .print-table')).slice(1).every(table => table.textContent.includes('Продолжение таблицы 1') && table.querySelector('thead th').textContent.length > 0)"));
   assert(await query("document.querySelector('#preview-pane').textContent.includes('КОНЕЦ ТАБЛИЦЫ')"));
@@ -121,13 +135,24 @@ try {
   await click(sidebarToggle);
   await send('Page.reload');
   await waitFor(() => query("document.querySelector('[data-field=cell][data-row=\"99\"][data-col=\"1\"]')?.value === 'КОНЕЦ ТАБЛИЦЫ'"));
+  assert.equal(await query("document.querySelector('[data-field=code]').value"), snippet);
   assert.equal(await query("document.querySelector('#sidebar').hidden"), true);
   await click(sidebarToggle);
+  await evaluate("Array.from(document.querySelectorAll('#outline .outline-link')).find(e => e.textContent.includes('Введение')).click()");
+  await fill('#insert-type', 'subsection', 'change');
+  await click('[data-action=insert]');
+  assert(await query("document.querySelector('[data-selected]').closest('.notebook-section').matches('[data-level=\"2\"]')"));
+  assert(await query("document.querySelector('[data-selected]').closest('.notebook-section').previousElementSibling === null"));
+  await click('.notebook-section[data-level="2"]:has(> [data-selected]) > .section-content > .compact-insert [data-type=text]');
+  assert(await query("document.querySelector('.kind-text[data-selected]').parentElement.closest('.notebook-section').matches('[data-level=\"2\"]')"));
+  await fill('#insert-type', 'section', 'change');
+  await click('[data-action=insert]');
+  assert(await query("document.querySelector('[data-selected]').closest('.notebook-section').previousElementSibling.matches('[data-level=\"2\"]')"));
   await click('[data-action=new]');
   assert.equal(await query("document.querySelectorAll('.template-card').length"), 4);
   await click('[data-template=nir]');
   assert(await query("document.querySelector('#outline').textContent.includes('Реферат')"));
-  console.log('Chrome passed: project route, formula edit, IndexedDB restore, four templates, multipage table, TOC and PDF.');
+  console.log('Chrome passed: continuous notebook, contextual insertion, segments, code, sidebar, IndexedDB restore, and PDF.');
 } finally {
   socket?.close();
   if (browser.pid && browser.exitCode === null) {

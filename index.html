@@ -63,10 +63,15 @@
             <button data-action="edit" aria-pressed="true"><span data-icon="edit"></span> Редактор</button>
             <button data-action="preview" aria-pressed="false"><span data-icon="eye"></span> Предпросмотр</button>
           </div>
+          <div class="editor-toolbar" id="editor-toolbar" role="group" aria-label="Вставка блока">
+            <button type="button" class="btn btn-primary btn-icon" data-action="insert" title="Вставить блок" aria-label="Вставить блок"><span data-icon="plus"></span></button>
+            <select id="insert-type" aria-label="Тип нового блока" aria-describedby="insert-context"></select>
+            <span id="insert-context" class="insert-context"></span>
+          </div>
           <span class="workspace-summary" id="workspace-summary"></span>
         </div>
         <div id="editor-view">
-          <div class="editor" id="editor" aria-label="Блоки активного сегмента"></div>
+          <div class="editor" id="editor" aria-label="Блоки документа"></div>
         </div>
         <div class="preview-layout" id="preview-view" hidden>
           <p class="preview-description">Страницы A4 с автоматически собранным содержанием.</p>
