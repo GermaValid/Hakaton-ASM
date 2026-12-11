@@ -1,5 +1,6 @@
 import { documentIndex, titleProfile } from './model.mjs';
 import { renderFormula } from './formula.mjs';
+import { bmstuCrest } from './crest.mjs';
 
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -29,12 +30,21 @@ function addTitle(page, doc) {
   const profile = titleProfile(doc);
   const titlePage = element('div', 'print-titlepage');
   const institution = element('div', 'print-institution');
-  institution.append(
+  const banner = element('div', 'print-institution-header');
+  const crest = element('img', 'print-emblem');
+  crest.alt = 'Герб МГТУ имени Н. Э. Баумана';
+  crest.width = 255;
+  crest.height = 300;
+  crest.src = bmstuCrest;
+  const name = element('div');
+  name.append(
     element('p', '', 'Министерство науки и высшего образования Российской Федерации'),
     element('p', '', 'Федеральное государственное бюджетное образовательное учреждение высшего образования'),
     element('p', '', '«Московский государственный технический университет имени Н. Э. Баумана (национальный исследовательский университет)»'),
     element('p', '', '(МГТУ им. Н. Э. Баумана)')
   );
+  banner.append(crest, name);
+  institution.append(banner);
   const institutionFields = element('div', 'print-institution-fields');
   for (const [label, value] of [['ФАКУЛЬТЕТ', meta.faculty], ['КАФЕДРА', meta.department]]) {
     const row = element('p');
@@ -74,6 +84,7 @@ function addTitle(page, doc) {
   const year = meta.year.trim() || String(new Date().getFullYear());
   titlePage.append(institution, title, signatures, element('p', 'print-city', `${city} ${year} г.`));
   page.content.append(titlePage);
+  return crest.decode();
 }
 
 function fits(content) {
@@ -177,7 +188,7 @@ export async function makePaper(doc) {
     const pages = [];
     const chapterPages = new Map();
     const title = newPage(stage);
-    addTitle(title, doc);
+    await addTitle(title, doc);
     if (!fits(title.content)) throw new Error('Сократите текст титульного листа, чтобы он помещался на страницу.');
     let current;
 

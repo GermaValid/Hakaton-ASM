@@ -1,6 +1,7 @@
 @page {
   size: A4;
-  margin: 20mm 10mm 20mm 30mm;
+  /* Keep the browser's own print headers and footers outside the page box. */
+  margin: 0;
 }
 
 .print-root {
@@ -107,6 +108,20 @@
 .print-institution {
   font-size: 12pt;
   line-height: 1.45;
+}
+
+.print-institution-header {
+  display: grid;
+  grid-template-columns: 22mm minmax(0, 1fr);
+  align-items: center;
+  gap: 5mm;
+}
+
+.print-emblem {
+  display: block;
+  width: 22mm;
+  height: auto;
+  justify-self: center;
 }
 
 .print-institution-fields {
@@ -313,11 +328,17 @@
   }
 
   .print-root .paper-page {
+    width: 210mm;
+    height: 296.7mm;
     margin: 0 !important;
-    padding: 0 !important;
+    padding: 20mm 10mm 20mm 30mm;
     box-shadow: none !important;
     overflow: visible;
     break-inside: avoid;
+  }
+
+  .print-root .paper-page-number {
+    inset: auto 10mm 20mm 30mm;
   }
 
   .print-root .paper-page + .paper-page {

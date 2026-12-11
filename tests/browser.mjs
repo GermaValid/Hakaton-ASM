@@ -121,12 +121,19 @@ try {
   assert(await query("document.querySelector('#preview-pane').textContent.includes('КОНЕЦ ТАБЛИЦЫ')"));
   assert.equal(await query("document.querySelectorAll('#preview-pane .print-toc-row').length"), 7);
   assert(await query("document.querySelector('#preview-pane .print-institution-fields').textContent.includes('ФАКУЛЬТЕТ')"));
+  assert.equal(await query("document.querySelectorAll('#preview-pane .print-emblem').length"), 1);
+  assert.equal(await query("document.querySelector('#preview-pane .print-emblem').naturalWidth"), 255);
   assert(await query("Array.from(document.querySelectorAll('#preview-pane .paper-content')).every(page => page.scrollHeight <= page.clientHeight + 1)"));
 
   await evaluate('window.print = () => { window.__printed = true; }');
   await click('[data-action=pdf]');
   await waitFor(() => query('window.__printed'));
-  const pdf = await send('Page.printToPDF', { preferCSSPageSize: true, printBackground: true });
+  await evaluate("document.title = 'LIST_BROWSER_HEADER'");
+  const pdf = await send('Page.printToPDF', {
+    preferCSSPageSize: true,
+    printBackground: true,
+    displayHeaderFooter: true,
+  });
   const bytes = Buffer.from(pdf.data, 'base64');
   assert(bytes.subarray(0, 5).equals(Buffer.from('%PDF-')));
   assert(bytes.length > 10000);

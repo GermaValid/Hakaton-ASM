@@ -34,7 +34,25 @@ jobs:
           assert.equal(assets.length, 1);
           JS
       - name: Browser smoke check
-        run: CHROME=google-chrome node tests/browser.mjs
+        run: PDF_OUTPUT="$RUNNER_TEMP/list-smoke.pdf" CHROME=google-chrome node tests/browser.mjs
+      - name: Check the exported PDF
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check --target "$RUNNER_TEMP/list-pdf-check" pypdf==6.5.0
+          PYTHONPATH="$RUNNER_TEMP/list-pdf-check" python3 - "$RUNNER_TEMP/list-smoke.pdf" <<'PY'
+          import sys
+          from pypdf import PdfReader
+
+          pages = PdfReader(sys.argv[1]).pages
+          texts = [page.extract_text().strip() for page in pages]
+          assert len(texts) > 3 and all(texts), "Unexpected empty or missing PDF pages"
+          assert len(pages[0].images) == 1, "The title page must have the crest"
+          assert "ФАКУЛЬТЕТ" in texts[0] and "КАФЕДРА" in texts[0]
+          assert texts[1].splitlines()[-1].strip() == "2", "Document page number is missing"
+          for number, (page, text) in enumerate(zip(pages, texts), start=1):
+              assert abs(float(page.mediabox.width) - 595.28) < 1 and abs(float(page.mediabox.height) - 841.89) < 1
+              assert "LIST_BROWSER_HEADER" not in text and "127.0.0.1" not in text
+              assert f"{number}/{len(texts)}" not in text, "Browser footer was printed"
+          PY
       - name: Package website
         run: |
           mkdir -p dist
