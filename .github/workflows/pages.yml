@@ -1,0 +1,63 @@
+name: Deploy List to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check JavaScript and export
+        run: |
+          for file in *.mjs; do node --check "$file"; done
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { documentIndex, makeDocument, readDocument } from './model.mjs';
+          import { parseFormula } from './formula.mjs';
+          import { buildLatex } from './latex.mjs';
+          const doc = readDocument(JSON.stringify(makeDocument('lab', true)));
+          assert(documentIndex(doc).sections.some(section => section.number === '1.1.1'));
+          assert(parseFormula('(a*b)/(g*h)').startsWith('\\frac'));
+          const { source, assets } = buildLatex(doc);
+          assert(source.includes('\\begin{longtable}'));
+          assert(source.includes('\\subsubsection'));
+          assert.equal(assets.length, 1);
+          JS
+      - uses: actions/configure-pages@v5
+      - name: Package website
+        run: |
+          mkdir -p dist
+          cp index.html favicon.svg styles.css print.css ./*.mjs dist/
+          touch dist/.nojekyll
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

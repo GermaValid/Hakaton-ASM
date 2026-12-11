@@ -1,0 +1,328 @@
+export const TEMPLATES = {
+  lab: {
+    name: 'Лабораторная работа',
+    short: 'Лабораторная',
+    description: 'Цель работы, эксперимент, обработка результатов и выводы',
+    icon: 'flask',
+  },
+  hw: {
+    name: 'Домашнее задание',
+    short: 'Домашнее задание',
+    description: 'Постановка задачи, расчёт и ответ',
+    icon: 'pencil',
+  },
+  nir: {
+    name: 'Научно-исследовательская работа',
+    short: 'НИР',
+    description: 'Реферат, обзор литературы, методика и результаты',
+    icon: 'search',
+  },
+  rpz: {
+    name: 'Расчётно-пояснительная записка',
+    short: 'РПЗ',
+    description: 'Исследовательская, расчётная и проектная части',
+    icon: 'file',
+  },
+};
+
+const BLOCK_TYPES = ['section', 'text', 'figure', 'formula', 'table'];
+
+const templateLayouts = {
+  lab: [
+    ['Введение'],
+    ['Основная часть', ['Цель и оборудование'], ['Ход работы'], ['Обработка результатов']],
+    ['Заключение'],
+  ],
+  hw: [
+    ['Введение'],
+    ['Основная часть', ['Постановка задачи'], ['Решение'], ['Ответ']],
+    ['Заключение'],
+  ],
+  nir: [
+    ['Реферат'],
+    ['Введение'],
+    ['Основная часть', ['Анализ предметной области'], ['Методика исследования'], ['Результаты исследования']],
+    ['Заключение'],
+    ['Список использованных источников'],
+  ],
+  rpz: [
+    ['Введение'],
+    ['Основная часть', ['Исследовательская часть'], ['Расчётная часть'], ['Проектная часть']],
+    ['Заключение'],
+    ['Список использованных источников'],
+  ],
+};
+
+const metadataKeys = ['title', 'course', 'author', 'group', 'supervisor', 'department', 'city', 'year', 'number'];
+const sectionDefaults = ['Раздел', 'Подраздел', 'Пункт', 'Подпункт'];
+let idSequence = 0;
+
+function makeId() {
+  return globalThis.crypto?.randomUUID?.() ?? `block-${Date.now().toString(36)}-${(++idSequence).toString(36)}`;
+}
+
+export function makeBlock(type, level = 1) {
+  const block = { id: makeId(), type };
+  switch (type) {
+    case 'section':
+      if (!Number.isInteger(level) || level < 1 || level > 4) {
+        throw new Error('В документе может быть до четырёх уровней разделов.');
+      }
+      return { ...block, title: sectionDefaults[level - 1], level, blocks: [] };
+    case 'text':
+      return { ...block, text: '' };
+    case 'figure':
+      return { ...block, caption: '', src: '' };
+    case 'formula':
+      return { ...block, expression: '', mode: 'simple', explain: false, variables: [] };
+    case 'table':
+      return { ...block, caption: '', rows: [['', ''], ['', ''], ['', '']] };
+    default:
+      throw new Error('Неизвестный тип блока.');
+  }
+}
+
+function section(level, title, blocks = []) {
+  return { ...makeBlock('section', level), title, blocks };
+}
+
+function textBlock(text) {
+  return { ...makeBlock('text'), text };
+}
+
+function layoutSection([title, ...children], level = 1) {
+  const blocks = children.map(child => layoutSection(child, level + 1));
+  return section(level, title, blocks.length ? blocks : [makeBlock('text')]);
+}
+
+function demoBlocks() {
+  return [
+    section(1, 'Введение', [
+      textBlock('Цель работы — исследовать заряд конденсатора и определить постоянную времени RC-цепи. Источник подаёт ступень напряжения 5 В на последовательную цепь из резистора и конденсатора.'),
+    ]),
+    section(1, 'Основная часть', [
+      section(2, 'Теоретические сведения', [
+        textBlock('Скорость заряда конденсатора зависит от сопротивления резистора и ёмкости. Через одну постоянную времени напряжение на конденсаторе достигает примерно 63 % установившегося значения.'),
+        {
+          ...makeBlock('formula'),
+          expression: 'τ = R*C',
+          explain: true,
+          variables: [
+            { symbol: 'τ', description: 'постоянная времени, с' },
+            { symbol: 'R', description: 'сопротивление резистора, Ом' },
+            { symbol: 'C', description: 'ёмкость конденсатора, Ф' },
+          ],
+        },
+        section(3, 'Параметры модели', [
+          section(4, 'Начальное условие', [
+            textBlock('До включения источника конденсатор разряжен. Сопротивление резистора составляет 1 кОм, ёмкость конденсатора — 100 мкФ.'),
+          ]),
+        ]),
+      ]),
+      section(2, 'Результаты моделирования', [
+        textBlock('На рисунке 1 показана зависимость напряжения от времени. Отсчёты для выбранных моментов времени приведены в таблице 1.'),
+        { ...makeBlock('figure'), caption: 'График заряда конденсатора', src: demoPlot },
+        {
+          ...makeBlock('table'),
+          caption: 'Напряжение на конденсаторе',
+          rows: [
+            ['Время, с', 'Напряжение, В'],
+            ['0,00', '0,00'],
+            ['0,10', '3,16'],
+            ['0,20', '4,32'],
+            ['0,30', '4,75'],
+          ],
+        },
+      ]),
+    ]),
+    section(1, 'Заключение', [
+      textBlock('Расчётная постоянная времени равна 0,10 с. В этот момент напряжение достигает 3,16 В, что составляет около 63 % от напряжения источника.'),
+    ]),
+  ];
+}
+
+export function makeDocument(template = 'lab', demo = false) {
+  if (!Object.hasOwn(TEMPLATES, template)) throw new Error('Выберите известный шаблон.');
+  return {
+    schemaVersion: 1,
+    template,
+    meta: {
+      title: demo && template === 'lab' ? 'Исследование переходного процесса в RC-цепи' : '',
+      course: demo && template === 'lab' ? 'Электротехника' : '',
+      author: '',
+      group: '',
+      supervisor: '',
+      department: 'ИУ3 «Информационные системы и телекоммуникации»',
+      city: 'Москва',
+      year: String(new Date().getFullYear()),
+      number: template === 'lab' || template === 'hw' ? '1' : '',
+    },
+    blocks: demo && template === 'lab'
+      ? demoBlocks()
+      : templateLayouts[template].map(item => layoutSection(item)),
+  };
+}
+
+function record(value, error) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(error);
+  return value;
+}
+
+function readText(value, fallback = '') {
+  return typeof value === 'string' ? value : typeof value === 'number' && Number.isFinite(value) ? String(value) : fallback;
+}
+
+function readImage(value) {
+  const source = readText(value);
+  if (!source) return '';
+  const image = /^data:image\/(png|jpe?g);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(source);
+  if (!image) throw new Error('Изображение должно быть встроено в файл в формате PNG или JPEG.');
+  return `data:image/${image[1].toLowerCase() === 'png' ? 'png' : 'jpeg'};base64,${image[2]}`;
+}
+
+function readRows(rows) {
+  if (!Array.isArray(rows) || !rows.length || rows.length > 200 ||
+      rows.some(row => !Array.isArray(row) || row.length > 16)) {
+    throw new Error('Таблица должна содержать от 1 до 200 строк и не более 16 столбцов.');
+  }
+  const width = Math.max(1, ...rows.map(row => row.length));
+  return rows.map(row => Array.from({ length: width }, (_, index) => readText(row[index])));
+}
+
+function readBlocks(items, expectedLevel, ids) {
+  if (!Array.isArray(items)) throw new Error('В файле отсутствует список блоков.');
+  return items.map(value => {
+    const source = record(value, 'В документе найден блок неверного формата.');
+    const { type } = source;
+    if (!BLOCK_TYPES.includes(type)) throw new Error('В документе найден неизвестный тип блока.');
+
+    let id = readText(source.id);
+    if (!/^[\w-]{1,120}$/.test(id) || ids.has(id)) id = makeId();
+    ids.add(id);
+    const block = { id, type };
+
+    switch (type) {
+      case 'section': {
+        const level = Number(source.level ?? expectedLevel);
+        if (level !== expectedLevel || level > 4) {
+          throw new Error('Проверьте вложенность разделов. Допускаются четыре уровня без пропусков.');
+        }
+        return {
+          ...block,
+          level,
+          title: readText(source.title, sectionDefaults[level - 1]),
+          blocks: readBlocks(source.blocks ?? [], level + 1, ids),
+        };
+      }
+      case 'text':
+        return { ...block, text: readText(source.text) };
+      case 'figure':
+        return { ...block, caption: readText(source.caption), src: readImage(source.src) };
+      case 'formula':
+        return {
+          ...block,
+          mode: source.mode === 'latex' ? 'latex' : 'simple',
+          expression: readText(source.expression),
+          explain: source.explain === true,
+          variables: Array.isArray(source.variables) ? source.variables.map(value => {
+            const variable = record(value, 'Неверный формат переменной формулы.');
+            return { symbol: readText(variable.symbol), description: readText(variable.description) };
+          }) : [],
+        };
+      case 'table':
+        return { ...block, caption: readText(source.caption), rows: readRows(source.rows) };
+    }
+  });
+}
+
+export function readDocument(input) {
+  let parsed = input;
+  if (typeof input === 'string') {
+    try {
+      parsed = JSON.parse(input.replace(/^\uFEFF/, ''));
+    } catch {
+      throw new Error('Файл не удалось прочитать. Проверьте формат документа «Лист».');
+    }
+  }
+  const source = record(parsed, 'Файл не содержит документ «Лист».');
+  if (source.schemaVersion != null && source.schemaVersion !== 1) {
+    throw new Error('Эта версия файла пока не поддерживается.');
+  }
+  if (!Object.hasOwn(TEMPLATES, source.template)) throw new Error('В файле указан неизвестный шаблон.');
+
+  return {
+    schemaVersion: 1,
+    template: source.template,
+    meta: Object.fromEntries(metadataKeys.map(key => [key, readText(source.meta?.[key])])),
+    blocks: readBlocks(source.blocks, 1, new Set(['root'])),
+  };
+}
+
+export function documentIndex(doc) {
+  const sections = [];
+  const labels = new Map();
+  const counts = { section: 0, text: 0, figure: 0, formula: 0, table: 0 };
+  const numbered = { figure: 0, formula: 0, table: 0 };
+  const ranks = [0, 0, 0];
+
+  function visit(blocks) {
+    for (const block of blocks) {
+      counts[block.type] += 1;
+      if (block.type === 'section') {
+        let number = '';
+        if (block.level > 1) {
+          const index = block.level - 2;
+          ranks[index] += 1;
+          ranks.fill(0, index + 1);
+          number = ranks.slice(0, index + 1).join('.');
+        }
+        labels.set(block.id, number);
+        sections.push({ id: block.id, title: block.title, level: block.level, number });
+        visit(block.blocks);
+      } else if (
+        block.type === 'table' ||
+        (block.type === 'figure' && block.src) ||
+        (block.type === 'formula' && block.expression.trim())
+      ) {
+        numbered[block.type] += 1;
+        labels.set(block.id, String(numbered[block.type]));
+      }
+    }
+  }
+
+  visit(doc.blocks);
+  return { sections, labels, counts };
+}
+
+const demoPlot = 'data:image/png;base64,' + [
+  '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',
+].join('');

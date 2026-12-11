@@ -1,0 +1,298 @@
+@page {
+  size: A4;
+  margin: 20mm 15mm 20mm 30mm;
+}
+
+.print-root {
+  display: none;
+}
+
+.pagination-stage {
+  position: absolute;
+  top: 0;
+  left: -100000px;
+  width: 165mm;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.preview-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.preview-pane .paper-page {
+  flex: none;
+  isolation: isolate;
+  margin: 20mm max(15mm, calc((100% - 210mm) / 2 + 15mm)) 20mm max(30mm, calc((100% - 210mm) / 2 + 30mm));
+}
+
+.preview-pane .paper-page::before {
+  position: absolute;
+  z-index: -1;
+  inset: -20mm -15mm -20mm -30mm;
+  background: #fff;
+  box-shadow: 0 2px 8px #18315233;
+  content: "";
+}
+
+.paper-page {
+  box-sizing: border-box;
+  position: relative;
+  width: 165mm;
+  height: 256.7mm;
+  background: #fff;
+  color: #000;
+  font: normal 14pt / 1.5 "Times New Roman", "Liberation Serif", serif;
+  font-synthesis: none;
+  text-align: left;
+}
+
+.paper-content {
+  box-sizing: border-box;
+  display: flow-root;
+  height: 250mm;
+  overflow-wrap: anywhere;
+}
+
+.paper-page-number {
+  position: absolute;
+  inset: auto 0 0;
+  text-align: center;
+  font-size: 12pt;
+  line-height: 1;
+}
+
+.paper-content p {
+  margin: 0;
+  text-indent: 12.5mm;
+  text-align: justify;
+  white-space: pre-wrap;
+  orphans: 2;
+  widows: 2;
+}
+
+.paper-content .print-paragraph-continuation {
+  text-indent: 0;
+}
+
+.print-titlepage {
+  display: flex;
+  box-sizing: border-box;
+  min-height: 100%;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 8mm;
+  text-align: center;
+}
+
+.print-titlepage p {
+  text-align: inherit;
+  text-indent: 0;
+}
+
+.print-institution {
+  font-size: 12pt;
+  line-height: 1.45;
+}
+
+.print-institution .print-department {
+  margin-top: 5mm;
+}
+
+.print-title h1,
+.print-title h2 {
+  margin: 0;
+  font: bold 14pt / 1.5 "Times New Roman", "Liberation Serif", serif;
+}
+
+.print-title h1 + p,
+.print-title h2 + p {
+  margin-top: 6mm;
+}
+
+.print-signatures {
+  width: 60%;
+  margin-left: auto;
+  text-align: left;
+}
+
+.print-signatures p + p {
+  margin-top: 2mm;
+}
+
+.print-signature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 4mm;
+}
+
+.print-city {
+  text-align: center;
+}
+
+.print-section,
+.print-toc-title {
+  margin: 6mm 0 3mm;
+  color: inherit;
+  font: bold 14pt / 1.5 "Times New Roman", "Liberation Serif", serif;
+  text-wrap: balance;
+}
+
+.print-section:first-child,
+.print-toc-title:first-child {
+  margin-top: 0;
+}
+
+.print-section[data-level="1"],
+.print-section.structural {
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.print-toc-title {
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.print-toc-row {
+  display: flex;
+  align-items: baseline;
+  gap: .35em;
+}
+
+.print-toc-row[data-level="2"] { padding-left: 1em; }
+.print-toc-row[data-level="3"] { padding-left: 2.6em; }
+.print-toc-row[data-level="4"] { padding-left: 4.2em; }
+
+.print-toc-dots {
+  flex: 1;
+  min-width: 1em;
+  border-bottom: 1px dotted currentColor;
+  transform: translateY(-.1em);
+}
+
+.print-toc-page {
+  min-width: 4ch;
+  text-align: right;
+}
+
+.print-figure,
+.print-table {
+  margin: 3mm 0;
+}
+
+.print-figure {
+  text-align: center;
+}
+
+.print-figure img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 108mm;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+.print-figure figcaption {
+  margin-top: 2mm;
+}
+
+.print-equation {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3mm;
+  margin: 3mm 0;
+  padding-inline: 12mm;
+  text-align: center;
+}
+
+.print-equation-math {
+  min-width: 0;
+}
+
+.print-equation math {
+  max-width: 100%;
+}
+
+.print-equation-number {
+  position: absolute;
+  right: 0;
+}
+
+.print-variables,
+.print-variables p {
+  margin: 0;
+  padding: 0;
+  text-indent: 0;
+}
+
+.print-variables {
+  list-style: none;
+}
+
+.print-table figcaption {
+  text-align: left;
+}
+
+.print-table table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  color: inherit;
+  font: normal 12pt / 1.35 "Times New Roman", "Liberation Serif", serif;
+}
+
+.print-table th,
+.print-table td {
+  border: 1px solid #000;
+  padding: 1.5mm 1.7mm;
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.print-table th {
+  font-weight: bold;
+}
+
+@media print {
+  html, body {
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body > :not(.print-root) {
+    display: none !important;
+  }
+
+  body > .print-root {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-root .paper-page {
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    overflow: visible;
+    break-inside: avoid;
+  }
+
+  .print-root .paper-page + .paper-page {
+    break-before: page;
+  }
+}

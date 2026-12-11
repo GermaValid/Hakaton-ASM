@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101f35">
+  <meta name="description" content="Лист — блочный редактор учебных отчётов с экспортом в PDF и LaTeX.">
+  <title>Лист — редактор учебных отчётов</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./print.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Навигация по документу">
+      <div class="sidebar-top">
+        <a class="brand" href="./" aria-label="Лист, рабочая область">
+          <span class="brand-mark" data-icon="brand"></span>
+          <span>Лист<small>Редактор учебных отчётов</small></span>
+        </a>
+        <div class="sidebar-controls">
+          <button class="btn" data-action="new"><span data-icon="plus"></span> Новый отчёт</button>
+          <button class="btn btn-icon shelf-button" data-action="documents" title="Мои отчёты" aria-label="Мои отчёты"><span data-icon="folder"></span></button>
+        </div>
+      </div>
+      <div class="sidebar-caption">Структура документа</div>
+      <nav class="sidebar-nav" id="outline" aria-label="Структура документа"></nav>
+      <div class="sidebar-footer">
+        <div class="footer-mark" data-icon="school"></div>
+        <div><strong>МГТУ им. Н. Э. Баумана</strong><small>Проект хакатона EdTech</small></div>
+        <button class="btn btn-icon theme-button" data-action="theme" title="Сменить тему" aria-label="Сменить тему"><span data-icon="moon"></span></button>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="breadcrumbs"><span data-icon="book"></span><span>Мои отчёты</span><span data-icon="chevron"></span><strong id="crumb">Лабораторная работа</strong></div>
+        <div class="top-actions">
+          <span class="save-status" id="save-status" role="status"><span class="status-dot"></span><span>Открытие редактора…</span></span>
+          <details class="export-menu" id="export-menu">
+            <summary class="btn btn-secondary"><span data-icon="download"></span> Экспорт <span data-icon="down"></span></summary>
+            <div class="menu-panel">
+              <button data-action="json"><span data-icon="file"></span><span>Проект .list.json</span></button>
+              <button data-action="latex"><span data-icon="code"></span><span>LaTeX и рисунки .zip</span></button>
+            </div>
+          </details>
+          <button class="btn btn-primary" data-action="pdf"><span data-icon="print"></span> Сохранить PDF</button>
+        </div>
+      </header>
+      <main class="main-content">
+        <div class="document-head">
+          <div class="document-heading">
+            <div class="document-kicker" id="document-kind"></div>
+            <h1 class="document-title" id="document-title"></h1>
+            <p class="document-meta" id="document-course"></p>
+          </div>
+          <button class="btn btn-secondary meta-button" data-action="metadata"><span data-icon="sliders"></span> Титульный лист</button>
+        </div>
+        <div class="workspace-bar">
+          <div class="view-switch" role="group" aria-label="Режим просмотра">
+            <button data-action="edit" aria-pressed="true"><span data-icon="edit"></span> Редактор</button>
+            <button data-action="preview" aria-pressed="false"><span data-icon="eye"></span> Предпросмотр</button>
+          </div>
+          <span class="workspace-summary" id="workspace-summary"></span>
+        </div>
+        <div id="editor-view">
+          <div class="editor" id="editor" aria-label="Блоки активного сегмента"></div>
+        </div>
+        <div class="preview-layout" id="preview-view" hidden>
+          <p class="preview-description">Страницы A4 с автоматически собранным содержанием.</p>
+          <div class="preview-pane" id="preview-pane" aria-label="Предпросмотр отчёта" tabindex="0"></div>
+        </div>
+        <noscript>Для работы редактора нужно включить JavaScript.</noscript>
+      </main>
+    </div>
+  </div>
+  <dialog class="modal" id="dialog" aria-labelledby="modal-title"></dialog>
+  <input id="import-file" type="file" accept=".json,.list.json,application/json" hidden>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="print-root" class="print-root" aria-hidden="true"></div>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
