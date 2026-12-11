@@ -17,7 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -45,8 +44,7 @@ jobs:
           mkdir -p dist
           cp index.html favicon.svg styles.css print.css ./*.mjs dist/
           touch dist/.nojekyll
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: ./dist
 
@@ -60,6 +58,17 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Check GitHub Pages settings
+        id: pages
+        uses: actions/configure-pages@v6
+      - name: Show Pages setup instructions
+        if: ${{ failure() && steps.pages.outcome == 'failure' }}
+        run: |
+          {
+            echo '### GitHub Pages setup'
+            echo 'Enable Pages under **Settings → Pages** and set **Source** to **GitHub Actions**.'
+            echo 'Private repositories require a GitHub plan that supports private-repository Pages.'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
