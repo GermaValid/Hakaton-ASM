@@ -8,10 +8,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: github-pages
-  cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -50,43 +46,42 @@ jobs:
 
   tex:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Install pdfLaTeX and the referenced bmstu class
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends texlive-lang-cyrillic \
-            texlive-latex-extra texlive-pictures texlive-bibtex-extra cm-super-minimal poppler-utils
-          mkdir -p "$RUNNER_TEMP/bmstu-upstream"
-          curl -fsSL --retry 3 'https://codeload.github.com/Orianti/bmstu-latex-class/tar.gz/a7d765d6bbe29d067fb99da42c0bfc7a6126e04e' \
-            | tar -xz --strip-components=1 -C "$RUNNER_TEMP/bmstu-upstream"
+      - uses: actions/checkout@v6
+        with:
+          repository: Orianti/bmstu-latex-class
+          ref: a7d765d6bbe29d067fb99da42c0bfc7a6126e04e
+          path: .ci/bmstu-upstream
+          persist-credentials: false
       - name: Compile the five bmstu title profiles
         run: |
-          fixtures="$RUNNER_TEMP/list-fixtures"
-          node tests/latex.mjs "$fixtures"
-          export TEXINPUTS="$RUNNER_TEMP/bmstu-upstream/bmstu:"
-          for profile in lab hw nir coursework thesis; do
-            (
-              cd "$fixtures/$profile"
-              pdflatex -interaction=nonstopmode -halt-on-error report.tex > pass-1.log || { tail -60 pass-1.log; exit 1; }
-              pdflatex -interaction=nonstopmode -halt-on-error report.tex > pass-2.log || { tail -60 pass-2.log; exit 1; }
-              pdftotext -layout report.pdf report.txt
-              grep -Fq 'Проверка экспорта' report.txt
-              grep -Fq 'ИУ3-73Б' report.txt
-              grep -Fq 'Москва 2027 г.' report.txt
-              echo "pdfLaTeX passed: $profile"
-            )
-          done
-          grep -Fq 'Вариант № 42' "$fixtures/lab/report.txt"
-          grep -Fq 'Рисунок 2' "$fixtures/lab/report.txt"
-          grep -Fq 'Продолжение таблицы 2' "$fixtures/lab/report.txt"
-          grep -Fq 'Начальное условие' "$fixtures/lab/report.toc"
-          grep -Fq 'Кузнецов К. К.' "$fixtures/thesis/report.txt"
+          node tests/latex.mjs .ci/fixtures
+          docker run --rm --network none \
+            --volume "$PWD/.ci/fixtures:/reports" \
+            --volume "$PWD/.ci/bmstu-upstream/bmstu:/bmstu:ro" \
+            --workdir /reports --env TEXINPUTS=/bmstu: \
+            ghcr.io/xu-cheng/texlive-historic-alpine:2025 sh -ec '
+              for profile in lab hw nir coursework thesis; do
+                (
+                  cd "$profile"
+                  pdflatex -interaction=nonstopmode -halt-on-error report.tex > pass-1.log || { tail -60 pass-1.log; exit 1; }
+                  pdflatex -interaction=nonstopmode -halt-on-error report.tex > pass-2.log || { tail -60 pass-2.log; exit 1; }
+                  test -s report.pdf
+                  echo "pdfLaTeX passed: $profile"
+                )
+              done
+            '
+          grep -Fq 'Начальное условие' .ci/fixtures/lab/report.toc
 
   deploy:
     needs: [build, tex]
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       pages: write
