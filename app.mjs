@@ -13,6 +13,7 @@ const upload = $('#import-file');
 const status = $('#save-status');
 const preview = $('#preview-pane');
 const printRoot = $('#print-root');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const insertType = $('#insert-type');
 const types = { text: 'Текст', code: 'Код', figure: 'Рисунок', formula: 'Формула', table: 'Таблица', section: 'Сегмент' };
 const metadataFields = {
@@ -412,6 +413,7 @@ function insertBlock(type, { blocks, position, parent }) {
   view = 'edit';
   changed();
   const node = blockElement(newBlock.id);
+  node.classList.add('block-enter');
   const added = node.querySelector('textarea, input, select') || node;
   added.focus({ preventScroll: true });
   node.scrollIntoView({ block: 'nearest' });
@@ -600,13 +602,49 @@ function changeTheme() {
 }
 
 function setSidebar(expanded) {
-  $('#sidebar').hidden = !expanded;
+  const sidebar = $('#sidebar');
+  if (!expanded && sidebar.contains(document.activeElement)) {
+    $('[data-action="sidebar"]').focus({ preventScroll: true });
+  }
+  sidebar.inert = !expanded;
+  sidebar.setAttribute('aria-hidden', String(!expanded));
   $('.app-shell').dataset.sidebar = expanded ? 'expanded' : 'collapsed';
   const toggle = $('[data-action="sidebar"]');
   const label = expanded ? 'Свернуть левую панель' : 'Развернуть левую панель';
   toggle.setAttribute('aria-expanded', String(expanded));
   toggle.setAttribute('aria-label', label);
   toggle.title = label;
+}
+
+function moveBlock(result, offset) {
+  const { blocks, position } = result;
+  const neighbor = position + offset;
+  if (neighbor < 0 || neighbor >= blocks.length) return;
+
+  const pair = [blocks[position], blocks[neighbor]];
+  const moveElement = block => {
+    const element = blockElement(block.id);
+    return block.type === 'section' ? element.closest('.notebook-section') : element;
+  };
+  const previous = reducedMotion.matches ? [] : pair.map(block => ({
+    block, top: moveElement(block).getBoundingClientRect().top + window.scrollY,
+  }));
+  [blocks[neighbor], blocks[position]] = pair;
+  changed();
+
+  const motion = getComputedStyle(editor);
+  const easing = motion.getPropertyValue('--ease-ui').trim();
+  const duration = Number.parseFloat(motion.getPropertyValue('--ui-motion'));
+  const positions = previous.map(({ block, top }) => {
+    const element = moveElement(block);
+    return { element, offsetY: top - (element.getBoundingClientRect().top + window.scrollY) };
+  });
+  for (const { element, offsetY } of positions) {
+    element.animate([{ transform: `translateY(${offsetY}px)` }, { transform: 'none' }], { duration, easing });
+  }
+  const moved = blockElement(result.block.id);
+  moved?.focus({ preventScroll: true });
+  moved?.scrollIntoView({ block: 'nearest' });
 }
 
 function removeBlock(result) {
@@ -680,16 +718,7 @@ document.addEventListener('click', async event => {
       }
       case 'preview': view = 'preview'; applyView(); break;
       case 'remove': if (result) removeBlock(result); break;
-      case 'move': {
-        if (!result) break;
-        const { blocks, position } = result;
-        const neighbor = position + Number(target.dataset.step);
-        if (neighbor < 0 || neighbor >= blocks.length) break;
-        [blocks[position], blocks[neighbor]] = [blocks[neighbor], blocks[position]];
-        changed();
-        blockElement(result.block.id)?.focus();
-        break;
-      }
+      case 'move': if (result) moveBlock(result, Number(target.dataset.step)); break;
       case 'text-edit':
       case 'text-done': if (block) editText(block.id, action === 'text-edit'); break;
       case 'formula-help': formulaHelp(); break;

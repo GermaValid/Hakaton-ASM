@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101f35">
+  <meta name="theme-color" content="#1b1b22">
   <meta name="description" content="Лист — блочный редактор учебных отчётов с экспортом в PDF и LaTeX.">
   <title>Лист — редактор учебных отчётов</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -12,25 +12,27 @@
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar" id="sidebar" aria-label="Навигация по документу">
-      <div class="sidebar-top">
-        <a class="brand" href="./" aria-label="Лист, рабочая область">
-          <span class="brand-mark" data-icon="brand"></span>
-          <span>Лист<small>Редактор учебных отчётов</small></span>
-        </a>
-        <div class="sidebar-controls">
-          <button class="btn" data-action="new"><span data-icon="plus"></span> Новый отчёт</button>
-          <button class="btn btn-icon shelf-button" data-action="documents" title="Мои отчёты" aria-label="Мои отчёты"><span data-icon="folder"></span></button>
+    <div class="sidebar-slot">
+      <aside class="sidebar" id="sidebar" aria-label="Навигация по документу">
+        <div class="sidebar-top">
+          <a class="brand" href="./" aria-label="Лист, рабочая область">
+            <span class="brand-mark" data-icon="brand"></span>
+            <span>Лист<small>Редактор учебных отчётов</small></span>
+          </a>
+          <div class="sidebar-controls">
+            <button class="btn" data-action="new"><span data-icon="plus"></span> Новый отчёт</button>
+            <button class="btn btn-icon shelf-button" data-action="documents" title="Мои отчёты" aria-label="Мои отчёты"><span data-icon="folder"></span></button>
+          </div>
         </div>
-      </div>
-      <div class="sidebar-caption">Структура документа</div>
-      <nav class="sidebar-nav" id="outline" aria-label="Структура документа"></nav>
-      <div class="sidebar-footer">
-        <div class="footer-mark" data-icon="school"></div>
-        <div><strong>МГТУ им. Н. Э. Баумана</strong><small>Проект хакатона EdTech</small></div>
-        <button class="btn btn-icon theme-button" data-action="theme" title="Сменить тему" aria-label="Сменить тему"><span data-icon="moon"></span></button>
-      </div>
-    </aside>
+        <div class="sidebar-caption">Структура документа</div>
+        <nav class="sidebar-nav" id="outline" aria-label="Структура документа"></nav>
+        <div class="sidebar-footer">
+          <div class="footer-mark" data-icon="school"></div>
+          <div><strong>МГТУ им. Н. Э. Баумана</strong><small>Проект хакатона EdTech</small></div>
+          <button class="btn btn-icon theme-button" data-action="theme" title="Сменить тему" aria-label="Сменить тему"><span data-icon="moon"></span></button>
+        </div>
+      </aside>
+    </div>
     <div class="workspace">
       <header class="topbar">
         <div class="topbar-start">
@@ -56,6 +58,9 @@
             <h1 class="document-title" id="document-title"></h1>
             <p class="document-meta" id="document-course"></p>
           </div>
+          <div class="document-art" aria-hidden="true">
+            <span class="document-art-sheet"><i></i><i></i><i></i></span>
+          </div>
           <button class="btn btn-secondary meta-button" data-action="metadata"><span data-icon="sliders"></span> Титульный лист</button>
         </div>
         <div class="workspace-bar">
@@ -70,10 +75,10 @@
           </div>
           <span class="workspace-summary" id="workspace-summary"></span>
         </div>
-        <div id="editor-view">
+        <div class="workspace-panel" id="editor-view">
           <div class="editor" id="editor" aria-label="Блоки документа"></div>
         </div>
-        <div class="preview-layout" id="preview-view" hidden>
+        <div class="workspace-panel preview-layout" id="preview-view" hidden>
           <p class="preview-description">Страницы A4 с автоматически собранным содержанием.</p>
           <div class="preview-pane" id="preview-pane" aria-label="Предпросмотр отчёта" tabindex="0"></div>
         </div>
