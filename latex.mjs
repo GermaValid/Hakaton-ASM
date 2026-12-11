@@ -1,97 +1,74 @@
 import { escapeLatexText, parseFormula } from "./formula.mjs";
 
-const workTypes = {
-  lab: "Лабораторная работа",
-  hw: "Домашнее задание",
-  nir: "Отчёт о научно-исследовательской работе",
-  rpz: "Расчётно-пояснительная записка",
-};
+import { documentIndex, titleProfile } from "./model.mjs";
 
 const line = value => escapeLatexText(String(value ?? "").trim().replace(/\s+/gu, " "));
 
-const preamble = String.raw`% Сборка с содержанием: latexmk -xelatex report.tex
-\documentclass[a4paper,14pt]{extarticle}
-\usepackage[left=30mm,right=15mm,top=20mm,bottom=20mm]{geometry}
-\usepackage{fontspec}
-\IfFontExistsTF{Times New Roman}
-  {\setmainfont{Times New Roman}}
-  {\IfFontExistsTF{Liberation Serif}{\setmainfont{Liberation Serif}}{\setmainfont{Libertinus Serif}}}
-\usepackage[english]{babel}
-\babelprovide[import,main]{russian}
-\addto\captionsrussian{%
-  \renewcommand{\contentsname}{СОДЕРЖАНИЕ}%
-  \renewcommand{\figurename}{Рисунок}%
-  \renewcommand{\tablename}{Таблица}%
+const preamble = String.raw`% Сборка: latexmk -pdf report.tex (требуется пакет bmstu из CTAN).
+\documentclass{bmstu}
+\usepackage{longtable}
+
+% В «Листе» номера объектов сквозные, независимо от раздела.
+\counterwithout{figure}{chapter}
+\counterwithout{table}{chapter}
+\counterwithout{equation}{chapter}
+\setcounter{tocdepth}{2}
+
+% Первый раздел может начинаться сразу после заголовка группы.
+\newcommand{\ListChapterAfterHeading}[1]{%
+  \let\ListSavedClearPage\clearpage
+  \let\clearpage\relax
+  \chapter{#1}%
+  \let\clearpage\ListSavedClearPage
 }
-\usepackage{amsmath,amssymb}
-\usepackage{indentfirst,setspace}
-\usepackage{graphicx,float,array,longtable}
-\usepackage{caption}
-\usepackage{titlesec}
-\usepackage[unicode,hidelinks]{hyperref}
-\setlength{\parindent}{1.25cm}
-\setlength{\parskip}{0pt}
-\setlength{\emergencystretch}{3em}
-\setcounter{tocdepth}{3}
-\setcounter{secnumdepth}{3}
-\onehalfspacing
-\DeclareCaptionLabelSeparator{gostdash}{\space---\space}
-\captionsetup{labelsep=gostdash,font=normalsize}
-\captionsetup*[figure]{justification=centering,singlelinecheck=false}
-\captionsetup*[table]{justification=raggedright,singlelinecheck=false,position=top}
-\titleformat{\section}[block]{\normalfont\normalsize\bfseries}{\thesection}{.75em}{}
-\titleformat{name=\section,numberless}[block]{\normalfont\normalsize\bfseries\centering}{}{0pt}{}
-\titleformat{\subsection}[block]{\normalfont\normalsize\bfseries}{\thesubsection}{.75em}{}
-\titleformat{\subsubsection}[block]{\normalfont\normalsize\bfseries}{\thesubsubsection}{.75em}{}
 \makeatletter
 \newcommand*\l@rootsection{\@dottedtocline{0}{0em}{0em}}
 \newcommand*\toclevel@rootsection{0}
-\renewcommand*\l@section{\@dottedtocline{1}{1em}{2.2em}}
-\renewcommand*\l@subsection{\@dottedtocline{2}{2.6em}{3em}}
-\renewcommand*\l@subsubsection{\@dottedtocline{3}{4.2em}{3.8em}}
 \makeatother
+
+\DeclareUnicodeCharacter{00B5}{\ensuremath{\mu}}
+\DeclareUnicodeCharacter{00B1}{\ensuremath{\pm}}
+\DeclareUnicodeCharacter{03A9}{\ensuremath{\Omega}}
+\DeclareUnicodeCharacter{03BC}{\ensuremath{\mu}}
+\DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+\DeclareUnicodeCharacter{2248}{\ensuremath{\approx}}
+\DeclareUnicodeCharacter{2264}{\ensuremath{\le}}
+\DeclareUnicodeCharacter{2265}{\ensuremath{\ge}}
 `;
 
-function titlePage(meta, template) {
-  const number = ["lab", "hw"].includes(template) && line(meta.number);
+function titlePage(doc) {
+  const { meta } = doc;
+  const profile = titleProfile(doc);
   const title = line(meta.title) || "Без названия";
-  const course = line(meta.course);
+  const faculty = line(meta.faculty);
   const department = line(meta.department);
-  const person = line(meta.author) || "\\rule{45mm}{.4pt}";
-  const group = line(meta.group);
-  const supervisor = line(meta.supervisor) || "\\rule{45mm}{.4pt}";
-  const supervisorLabel = ["nir", "rpz"].includes(template) ? "Руководитель" : "Преподаватель";
-  const city = line(meta.city) || "Москва";
-  const year = line(meta.year);
+  const student = `{${line(meta.author) || "~"}}/{${line(meta.group) || "~"}}`;
+  const supervisor = line(meta.supervisor) || "~";
+  const consultant = line(meta.consultant);
+  const date = [line(meta.city) || "Москва", line(meta.year) || String.raw`\the\year`].join(" ");
 
-  return String.raw`\begin{titlepage}
-\thispagestyle{empty}
-\centering
-{\small
-Министерство науки и высшего образования Российской Федерации\par
-Московский государственный технический университет имени Н.~Э.~Баумана\par
-(национальный исследовательский университет)\par
-${department ? String.raw`\vspace{5mm}
-Кафедра ${department}\par` : ""}
-}
-\vfill
-{\bfseries ${workTypes[template] ?? workTypes.lab}${number ? ` №~${number}` : ""}\par}
-\vspace{6mm}
-${title}\par
-${course ? `Дисциплина «${course}»\\par` : ""}
-\vfill
-\begin{flushright}
-\begin{minipage}{.60\textwidth}
-Студент \hfill ${person}\par
-Группа \hfill ${group || "\\rule{45mm}{.4pt}"}\par
-${supervisorLabel} \hfill ${supervisor}\par
-\end{minipage}
-\end{flushright}
-\vfill
-${city}${year ? ` ${year}` : ""}\par
-\end{titlepage}
-\setcounter{page}{2}
-\tableofcontents
+  let macro;
+  let fields;
+  if (profile.kind === "report") {
+    macro = "makereporttitle";
+    fields = [faculty, department, line(profile.subtitle.slice(3)), line(meta.course),
+      title, line(meta.variant), student, supervisor];
+  } else {
+    macro = {
+      coursework: "makecourseworktitle",
+      research: "makeresearchtitle",
+      thesis: "makethesistitle",
+    }[profile.kind];
+    fields = [faculty, department, title, student, supervisor, consultant];
+    if (profile.kind === "thesis") fields.push(line(meta.reviewer));
+  }
+
+  const command = "\\" + macro;
+  return String.raw`\newcommand{\ListTitleDate}{${date} г.}
+\patchcmd{${command}}{{\the\year} г.}{\ListTitleDate}{}{}
+${command}
+  ${fields.map(field => "{" + field + "}").join("\n  ")}
+\maketableofcontents
 \clearpage`;
 }
 
@@ -177,7 +154,7 @@ function textSource(block) {
 export function buildLatex(doc) {
   const assets = [];
   const pieces = [];
-  const researchedWork = ["nir", "rpz"].includes(doc.template);
+  const { labels } = documentIndex(doc);
   let followsStructuralHeading = false;
 
   function appendBlocks(blocks) {
@@ -185,15 +162,12 @@ export function buildLatex(doc) {
       if (block.type === "section") {
         const name = line(block.title) || "Раздел";
         if (block.level === 1) {
-          if (researchedWork) pieces.push(String.raw`\clearpage`);
-          pieces.push(String.raw`\section*{\MakeUppercase{${name}}}
+          pieces.push(String.raw`\chapter*{\MakeUppercase{${name}}}
 \phantomsection
 \addcontentsline{toc}{rootsection}{${name}}`);
         } else {
-          const command = ["section", "subsection", "subsubsection"][block.level - 2];
-          if (block.level === 2 && researchedWork && !followsStructuralHeading) {
-            pieces.push(String.raw`\clearpage`);
-          }
+          const chapter = followsStructuralHeading ? "ListChapterAfterHeading" : "chapter";
+          const command = [chapter, "section", "subsection"][block.level - 2];
           if (command) pieces.push(`\\${command}{${name}}`);
         }
         followsStructuralHeading = block.level === 1;
@@ -207,6 +181,8 @@ export function buildLatex(doc) {
       if (block.type === "formula") body = formulaSource(block);
       if (block.type === "table") body = tableSource(block);
       if (body) {
+        const counter = { figure: "figure", formula: "equation", table: "table" }[block.type];
+        if (counter) pieces.push(String.raw`\setcounter{${counter}}{${Number(labels.get(block.id)) - 1}}`);
         pieces.push(body);
         followsStructuralHeading = false;
       }
@@ -217,7 +193,7 @@ export function buildLatex(doc) {
   const source = [
     preamble,
     String.raw`\begin{document}`,
-    titlePage(doc.meta ?? {}, doc.template),
+    titlePage(doc),
     ...pieces,
     String.raw`\end{document}`,
     "",
@@ -244,7 +220,18 @@ function crc32(data) {
 export function buildLatexArchive(doc) {
   const { source, assets } = buildLatex(doc);
   const encoder = new TextEncoder();
-  const files = [{ name: "report.tex", data: encoder.encode(source) }, ...assets].map(file => ({
+  const instructions = [
+    "Требуется LaTeX-пакет bmstu (версия 2.0.0): https://ctan.org/pkg/bmstu",
+    "Исходный класс и примеры: https://github.com/Orianti/bmstu-latex-class",
+    "Установите класс в свой дистрибутив TeX или загрузите проект в Overleaf с pdfLaTeX.",
+    "Сборка локально: latexmk -pdf report.tex",
+    "",
+  ].join("\n");
+  const files = [
+    { name: "report.tex", data: encoder.encode(source) },
+    { name: "README.txt", data: encoder.encode(instructions) },
+    ...assets,
+  ].map(file => ({
     name: encoder.encode(file.name),
     data: file.data,
     checksum: crc32(file.data),

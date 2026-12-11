@@ -1,4 +1,4 @@
-import { documentIndex, TEMPLATES } from './model.mjs';
+import { documentIndex, titleProfile } from './model.mjs';
 import { renderFormula } from './formula.mjs';
 
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -16,12 +16,6 @@ function element(tag, classes, text) {
   return node;
 }
 
-function reportTitle(doc) {
-  if (doc.template === 'nir') return 'Отчёт о научно-исследовательской работе';
-  if (doc.template === 'rpz') return 'Расчётно-пояснительная записка';
-  return TEMPLATES[doc.template].name + (doc.meta.number.trim() ? ' № ' + doc.meta.number.trim() : '');
-}
-
 function newPage(stage) {
   const page = element('section', 'paper-page');
   const content = element('div', 'paper-content');
@@ -32,29 +26,53 @@ function newPage(stage) {
 
 function addTitle(page, doc) {
   const { meta } = doc;
+  const profile = titleProfile(doc);
   const titlePage = element('div', 'print-titlepage');
   const institution = element('div', 'print-institution');
   institution.append(
     element('p', '', 'Министерство науки и высшего образования Российской Федерации'),
-    element('p', '', 'Московский государственный технический университет имени Н. Э. Баумана'),
-    element('p', '', '(национальный исследовательский университет)')
+    element('p', '', 'Федеральное государственное бюджетное образовательное учреждение высшего образования'),
+    element('p', '', '«Московский государственный технический университет имени Н. Э. Баумана (национальный исследовательский университет)»'),
+    element('p', '', '(МГТУ им. Н. Э. Баумана)')
   );
-  if (meta.department) institution.append(element('p', 'print-department', 'Кафедра ' + meta.department));
+  const institutionFields = element('div', 'print-institution-fields');
+  for (const [label, value] of [['ФАКУЛЬТЕТ', meta.faculty], ['КАФЕДРА', meta.department]]) {
+    const row = element('p');
+    row.append(element('span', '', label), element('span', 'print-institution-value', value));
+    institutionFields.append(row);
+  }
+  institution.append(institutionFields);
+
   const title = element('div', 'print-title');
-  title.append(element('h1', '', reportTitle(doc)), element('p', '', meta.title.trim() || 'Без названия'));
-  if (meta.course) title.append(element('p', 'print-course', 'Дисциплина «' + meta.course + '»'));
+  title.append(element('h1', '', profile.heading.toUpperCase()), element('p', '', profile.subtitle));
+  if (profile.kind === 'report' && meta.course) title.append(element('p', '', 'по курсу «' + meta.course + '»'));
+  title.append(element('p', '', (profile.kind === 'report' ? 'на тему ' : 'На тему ') + '«' + (meta.title.trim() || 'Без названия') + '»'));
+  if (profile.kind === 'report' && meta.variant) title.append(element('p', '', 'Вариант № ' + meta.variant));
+
   const signatures = element('div', 'print-signatures');
-  for (const [label, value] of [
-    ['Студент', meta.author],
-    ['Группа', meta.group],
-    [doc.template === 'nir' || doc.template === 'rpz' ? 'Руководитель' : 'Преподаватель', meta.supervisor]
-  ]) {
-    const row = element('p', 'print-signature');
-    row.append(element('span', '', label), element('span', '', value || '________________'));
+  const roles = [
+    { label: 'Студент', name: meta.author, group: meta.group },
+    { label: profile.advisor, name: meta.supervisor },
+  ];
+  if (profile.kind !== 'report' && meta.consultant) roles.push({ label: 'Консультант', name: meta.consultant });
+  if (profile.kind === 'thesis' && meta.reviewer) roles.push({ label: 'Нормоконтролёр', name: meta.reviewer });
+
+  function signatureField(value, caption) {
+    const field = element('span', 'print-signature-field');
+    field.append(element('span', 'print-signature-value', value), element('small', '', caption));
+    return field;
+  }
+
+  for (const { label, name, group } of roles) {
+    const row = element('div', 'print-signature');
+    row.append(element('span', '', label), group === undefined ? element('span') : signatureField(group, 'Группа'),
+      signatureField('', 'Подпись, дата'), signatureField(name, 'И. О. Фамилия'));
     signatures.append(row);
   }
+
   const city = meta.city.trim() || 'Москва';
-  titlePage.append(institution, title, signatures, element('p', 'print-city', [city, meta.year].filter(Boolean).join(' ')));
+  const year = meta.year.trim() || String(new Date().getFullYear());
+  titlePage.append(institution, title, signatures, element('p', 'print-city', `${city} ${year} г.`));
   page.content.append(titlePage);
 }
 
@@ -93,7 +111,7 @@ function createFigure(block, number, images) {
     const copy = new Image(image.naturalWidth, image.naturalHeight);
     copy.src = block.src;
     copy.alt = block.caption || 'Рисунок ' + number;
-    const scaling = Math.min(1, 620 / image.naturalWidth, 108 * 96 / 25.4 / image.naturalHeight);
+    const scaling = Math.min(1, 170 * 96 / 25.4 / image.naturalWidth, 108 * 96 / 25.4 / image.naturalHeight);
     copy.style.width = `${image.naturalWidth * scaling}px`;
     copy.style.height = `${image.naturalHeight * scaling}px`;
     figure.append(copy);
@@ -161,7 +179,6 @@ export async function makePaper(doc) {
     const title = newPage(stage);
     addTitle(title, doc);
     if (!fits(title.content)) throw new Error('Сократите текст титульного листа, чтобы он помещался на страницу.');
-    const breakSections = ['nir', 'rpz'].includes(doc.template);
     let current;
 
     function startPage() {
@@ -247,7 +264,7 @@ export async function makePaper(doc) {
           const children = current.content.children;
           const previous = children[children.length - 1];
           const consecutive = previous?.matches('.print-section[data-level="1"]');
-          if (children.length && (block.level === 1 || breakSections && block.level === 2 && !consecutive)) startPage();
+          if (children.length && (block.level === 1 || block.level === 2 && !consecutive)) startPage();
           const heading = element('h' + (block.level + 1), 'print-section', [number, block.title.trim() || 'Раздел'].filter(Boolean).join(' '));
           heading.dataset.level = block.level;
           heading.dataset.section = block.id;

@@ -34,7 +34,7 @@ jobs:
           assert(parseFormula('(a*b)/(g*h)').startsWith('\\frac'));
           const { source, assets } = buildLatex(doc);
           assert(source.includes('\\begin{longtable}'));
-          assert(source.includes('\\subsubsection'));
+          assert(source.includes('\\subsection{Начальное условие}'));
           assert.equal(assets.length, 1);
           JS
       - name: Browser smoke check
@@ -48,8 +48,45 @@ jobs:
         with:
           path: ./dist
 
+  tex:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install pdfLaTeX and the referenced bmstu class
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends texlive-lang-cyrillic \
+            texlive-latex-extra texlive-pictures texlive-bibtex-extra cm-super-minimal poppler-utils
+          mkdir -p "$RUNNER_TEMP/bmstu-upstream"
+          curl -fsSL --retry 3 'https://codeload.github.com/Orianti/bmstu-latex-class/tar.gz/a7d765d6bbe29d067fb99da42c0bfc7a6126e04e' \
+            | tar -xz --strip-components=1 -C "$RUNNER_TEMP/bmstu-upstream"
+      - name: Compile the five bmstu title profiles
+        run: |
+          fixtures="$RUNNER_TEMP/list-fixtures"
+          node tests/latex.mjs "$fixtures"
+          export TEXINPUTS="$RUNNER_TEMP/bmstu-upstream/bmstu:"
+          for profile in lab hw nir coursework thesis; do
+            (
+              cd "$fixtures/$profile"
+              pdflatex -interaction=nonstopmode -halt-on-error report.tex > pass-1.log || { tail -60 pass-1.log; exit 1; }
+              pdflatex -interaction=nonstopmode -halt-on-error report.tex > pass-2.log || { tail -60 pass-2.log; exit 1; }
+              pdftotext -layout report.pdf report.txt
+              grep -Fq 'Проверка экспорта' report.txt
+              grep -Fq 'ИУ3-73Б' report.txt
+              grep -Fq 'Москва 2027 г.' report.txt
+              echo "pdfLaTeX passed: $profile"
+            )
+          done
+          grep -Fq 'Вариант № 42' "$fixtures/lab/report.txt"
+          grep -Fq 'Рисунок 2' "$fixtures/lab/report.txt"
+          grep -Fq 'Продолжение таблицы 2' "$fixtures/lab/report.txt"
+          grep -Fq 'Начальное условие' "$fixtures/lab/report.toc"
+          grep -Fq 'Кузнецов К. К.' "$fixtures/thesis/report.txt"
+
   deploy:
-    needs: build
+    needs: [build, tex]
     runs-on: ubuntu-latest
     permissions:
       pages: write

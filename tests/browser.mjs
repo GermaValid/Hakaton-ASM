@@ -82,6 +82,13 @@ try {
   await send('Page.enable');
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/Hakaton-ASM/` });
   await waitFor(() => query("document.querySelector('#document-title')?.textContent.includes('RC-цепи')"));
+  const sidebarToggle = '[data-action=sidebar]';
+  assert.equal(await query("document.querySelector('#sidebar').hidden"), false);
+  await click(sidebarToggle);
+  assert.equal(await query("document.querySelector('#sidebar').hidden"), true);
+  assert.equal(await query("document.querySelector('.app-shell').dataset.sidebar"), 'collapsed');
+  await click(sidebarToggle);
+  assert.equal(await query("document.querySelector('#sidebar').hidden"), false);
   assert.equal(await query("document.querySelectorAll('.kind-formula math').length"), 1);
   assert.equal(await query("document.querySelectorAll('#outline [style*=\"4\"]').length"), 1);
   await fill('[data-field=expression]', 'sum(i=1,n,(a*b)/(g*h))');
@@ -99,6 +106,7 @@ try {
   assert(await query("Array.from(document.querySelectorAll('#preview-pane .print-table')).slice(1).every(table => table.textContent.includes('Продолжение таблицы 1') && table.querySelector('thead th').textContent.length > 0)"));
   assert(await query("document.querySelector('#preview-pane').textContent.includes('КОНЕЦ ТАБЛИЦЫ')"));
   assert.equal(await query("document.querySelectorAll('#preview-pane .print-toc-row').length"), 7);
+  assert(await query("document.querySelector('#preview-pane .print-institution-fields').textContent.includes('ФАКУЛЬТЕТ')"));
   assert(await query("Array.from(document.querySelectorAll('#preview-pane .paper-content')).every(page => page.scrollHeight <= page.clientHeight + 1)"));
 
   await evaluate('window.print = () => { window.__printed = true; }');
@@ -110,8 +118,11 @@ try {
   assert(bytes.length > 10000);
   if (process.env.PDF_OUTPUT) await writeFile(process.env.PDF_OUTPUT, bytes);
 
+  await click(sidebarToggle);
   await send('Page.reload');
   await waitFor(() => query("document.querySelector('[data-field=cell][data-row=\"99\"][data-col=\"1\"]')?.value === 'КОНЕЦ ТАБЛИЦЫ'"));
+  assert.equal(await query("document.querySelector('#sidebar').hidden"), true);
+  await click(sidebarToggle);
   await click('[data-action=new]');
   assert.equal(await query("document.querySelectorAll('.template-card').length"), 4);
   await click('[data-template=nir]');

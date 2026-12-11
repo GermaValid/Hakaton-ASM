@@ -27,33 +27,35 @@ export const TEMPLATES = {
 
 const BLOCK_TYPES = ['section', 'text', 'figure', 'formula', 'table'];
 
+const researchLayout = [
+  ['Термины и определения'],
+  ['Перечень сокращений и обозначений'],
+  ['Введение'],
+  ['Основная часть', ['Аналитический раздел'], ['Конструкторский раздел'],
+    ['Технологический раздел'], ['Исследовательский раздел']],
+  ['Заключение'],
+  ['Список использованных источников'],
+  ['Приложение'],
+];
+
 const templateLayouts = {
   lab: [
-    ['Введение'],
-    ['Основная часть', ['Цель и оборудование'], ['Ход работы'], ['Обработка результатов']],
+    ['Основная часть', ['Теоретический раздел'], ['Практический раздел']],
     ['Заключение'],
+    ['Приложение'],
   ],
   hw: [
     ['Введение'],
     ['Основная часть', ['Постановка задачи'], ['Решение'], ['Ответ']],
     ['Заключение'],
   ],
-  nir: [
-    ['Реферат'],
-    ['Введение'],
-    ['Основная часть', ['Анализ предметной области'], ['Методика исследования'], ['Результаты исследования']],
-    ['Заключение'],
-    ['Список использованных источников'],
-  ],
-  rpz: [
-    ['Введение'],
-    ['Основная часть', ['Исследовательская часть'], ['Расчётная часть'], ['Проектная часть']],
-    ['Заключение'],
-    ['Список использованных источников'],
-  ],
+  nir: [['Реферат'], ...researchLayout],
+  rpz: researchLayout,
 };
 
-const metadataKeys = ['title', 'course', 'author', 'group', 'supervisor', 'department', 'city', 'year', 'number'];
+const defaultFaculty = 'Информатика, искусственный интеллект и системы управления';
+const metadataKeys = ['title', 'course', 'author', 'group', 'supervisor', 'faculty', 'department',
+  'city', 'year', 'number', 'variant', 'consultant', 'reviewer', 'rpzType'];
 const sectionDefaults = ['Раздел', 'Подраздел', 'Пункт', 'Подпункт'];
 let idSequence = 0;
 
@@ -152,14 +154,51 @@ export function makeDocument(template = 'lab', demo = false) {
       author: '',
       group: '',
       supervisor: '',
-      department: 'ИУ3 «Информационные системы и телекоммуникации»',
+      faculty: defaultFaculty,
+      department: 'ИУ3 — Информационные системы и телекоммуникации',
       city: 'Москва',
       year: String(new Date().getFullYear()),
       number: template === 'lab' || template === 'hw' ? '1' : '',
+      variant: '',
+      consultant: '',
+      reviewer: '',
+      rpzType: 'coursework',
     },
     blocks: demo && template === 'lab'
       ? demoBlocks()
       : templateLayouts[template].map(item => layoutSection(item)),
+  };
+}
+
+export function titleProfile(doc) {
+  const { template, meta } = doc;
+  const language = {
+    lab: 'лабораторной работе',
+    hw: 'домашнему заданию',
+  };
+  if (Object.hasOwn(language, template)) {
+    const number = meta.number?.trim();
+    return {
+      kind: 'report',
+      heading: 'Отчёт',
+      subtitle: 'по ' + language[template] + (number ? ' № ' + number : ''),
+      advisor: 'Преподаватель',
+    };
+  }
+  const kind = template === 'nir' ? 'research' : meta.rpzType === 'thesis' ? 'thesis' : 'coursework';
+  return {
+    kind,
+    heading: 'Расчётно-пояснительная записка',
+    subtitle: {
+      research: 'К научно-исследовательской работе',
+      coursework: 'К курсовой работе',
+      thesis: 'К выпускной квалификационной работе',
+    }[kind],
+    advisor: {
+      research: 'Руководитель НИР',
+      coursework: 'Руководитель курсовой работы',
+      thesis: 'Руководитель ВКР',
+    }[kind],
   };
 }
 
@@ -253,7 +292,9 @@ export function readDocument(input) {
   return {
     schemaVersion: 1,
     template: source.template,
-    meta: Object.fromEntries(metadataKeys.map(key => [key, readText(source.meta?.[key])])),
+    meta: Object.fromEntries(metadataKeys.map(key => [
+      key, readText(source.meta?.[key], { faculty: defaultFaculty, rpzType: 'coursework' }[key]),
+    ])),
     blocks: readBlocks(source.blocks, 1, new Set(['root'])),
   };
 }

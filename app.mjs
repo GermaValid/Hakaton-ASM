@@ -1,4 +1,4 @@
-import { TEMPLATES, makeDocument, makeBlock, readDocument, documentIndex } from './model.mjs';
+import { TEMPLATES, makeDocument, makeBlock, readDocument, documentIndex, titleProfile } from './model.mjs';
 import { parseFormula, renderFormula, formulaVariables } from './formula.mjs';
 import { buildLatexArchive } from './latex.mjs';
 import { makePaper, escapeHtml as esc, paragraphs } from './paper.mjs';
@@ -15,9 +15,10 @@ const preview = $('#preview-pane');
 const printRoot = $('#print-root');
 const types = { text: 'Текст', figure: 'Рисунок', formula: 'Формула', table: 'Таблица', section: 'Сегмент' };
 const metadataFields = {
-  title: 'Тема работы', course: 'Дисциплина', number: 'Номер работы',
-  department: 'Кафедра', author: 'Студент', group: 'Группа',
-  supervisor: 'Преподаватель / руководитель', city: 'Город', year: 'Год'
+  title: 'Тема работы', faculty: 'Факультет', department: 'Кафедра',
+  course: 'Дисциплина', number: 'Номер работы', variant: 'Номер варианта',
+  author: 'Студент', group: 'Группа', supervisor: 'Преподаватель / руководитель',
+  consultant: 'Консультант', reviewer: 'Нормоконтролёр', city: 'Город', year: 'Год'
 };
 
 let doc;
@@ -379,12 +380,28 @@ function chooseTemplate() {
 }
 
 function metadataDialog() {
+  const profile = titleProfile(doc);
+  const reportFields = ['course', 'number', 'variant'];
+  const report = profile.kind === 'report';
+  const fields = Object.entries(metadataFields).filter(([name]) =>
+    report ? !['consultant', 'reviewer'].includes(name) : !reportFields.includes(name) && (name !== 'reviewer' || doc.template === 'rpz'));
+  const rpzType = doc.template === 'rpz' ? `<label class="field"><span class="field-label">Вид РПЗ</span>
+    <select name="rpzType">
+      <option value="coursework">К курсовой работе</option>
+      <option value="thesis"${profile.kind === 'thesis' ? ' selected' : ''}>К ВКР</option>
+    </select></label>` : '';
   openDialog('Титульный лист', `<div class="metadata-grid">
-    ${Object.entries(metadataFields).filter(([name]) => name !== 'number' || ['lab', 'hw'].includes(doc.template))
-      .map(([name, label]) => `<label class="field meta-${name}"><span class="field-label">${label}</span><input name="${name}" value="${esc(doc.meta[name])}" maxlength="${name === 'title' ? 200 : 120}"></label>`).join('')}
+    ${rpzType}
+    ${fields.map(([name, label]) => `<label class="field meta-${name}"${name === 'reviewer' && profile.kind !== 'thesis' ? ' hidden' : ''}><span class="field-label">${name === 'supervisor' ? profile.advisor : label}</span><input name="${name}" value="${esc(doc.meta[name])}" maxlength="${name === 'title' ? 200 : 120}"></label>`).join('')}
   </div>`, `${button('close', 'Отмена', 'x')}<button class="btn btn-primary" type="submit">${icon('check')} Сохранить</button>`, data => {
     for (const [name, value] of data) doc.meta[name] = value.trim();
     changed();
+  });
+  const select = dialog.querySelector('[name="rpzType"]');
+  select?.addEventListener('change', () => {
+    const selected = titleProfile({ template: doc.template, meta: { ...doc.meta, rpzType: select.value } });
+    dialog.querySelector('.meta-reviewer').hidden = selected.kind !== 'thesis';
+    dialog.querySelector('.meta-supervisor .field-label').textContent = selected.advisor;
   });
 }
 
@@ -506,6 +523,16 @@ function changeTheme() {
   $('.theme-button').setAttribute('aria-pressed', String(dark));
 }
 
+function setSidebar(expanded) {
+  $('#sidebar').hidden = !expanded;
+  $('.app-shell').dataset.sidebar = expanded ? 'expanded' : 'collapsed';
+  const toggle = $('[data-action="sidebar"]');
+  const label = expanded ? 'Свернуть левую панель' : 'Развернуть левую панель';
+  toggle.setAttribute('aria-expanded', String(expanded));
+  toggle.setAttribute('aria-label', label);
+  toggle.title = label;
+}
+
 function removeBlock(result) {
   const remove = () => {
     result.blocks.splice(result.position, 1);
@@ -550,6 +577,12 @@ document.addEventListener('click', async event => {
         break;
       }
       case 'import': upload.click(); break;
+      case 'sidebar': {
+        const expanded = target.getAttribute('aria-expanded') === 'false';
+        setSidebar(expanded);
+        setPreference('sidebar', expanded ? 'expanded' : 'collapsed');
+        break;
+      }
       case 'theme': changeTheme(); break;
       case 'navigate': navigate(target.dataset.id, target.closest('.sub-section') !== null); break;
       case 'new-root': appendBlock('section', true); break;
@@ -695,6 +728,7 @@ document.addEventListener('keydown', event => {
 });
 
 async function start() {
+  setSidebar(getPreference('sidebar') !== 'collapsed');
   const theme = getPreference('theme');
   if (theme === 'dark') changeTheme();
   const previous = getPreference('active');

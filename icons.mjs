@@ -1,6 +1,7 @@
 const strokes = {
   brand: '<path d="M8 3h7l4 4v13H8zM15 3v5h4M10.5 12h6M10.5 16h4M6 6H4v16h12"/>',
   book: '<path d="M5 4h14v16H6a2 2 0 0 1-2-2V6a2 2 0 0 1 1-2Zm0 13h14M8 8h7"/>',
+  sidebar: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',

@@ -12,7 +12,7 @@
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar" aria-label="Навигация по документу">
+    <aside class="sidebar" id="sidebar" aria-label="Навигация по документу">
       <div class="sidebar-top">
         <a class="brand" href="./" aria-label="Лист, рабочая область">
           <span class="brand-mark" data-icon="brand"></span>
@@ -33,7 +33,10 @@
     </aside>
     <div class="workspace">
       <header class="topbar">
-        <div class="breadcrumbs"><span data-icon="book"></span><span>Мои отчёты</span><span data-icon="chevron"></span><strong id="crumb">Лабораторная работа</strong></div>
+        <div class="topbar-start">
+          <button type="button" class="btn btn-secondary btn-icon" data-action="sidebar" aria-controls="sidebar" aria-expanded="true" aria-label="Свернуть левую панель" title="Свернуть левую панель"><span data-icon="sidebar"></span></button>
+          <div class="breadcrumbs"><span data-icon="book"></span><span>Мои отчёты</span><span data-icon="chevron"></span><strong id="crumb">Лабораторная работа</strong></div>
+        </div>
         <div class="top-actions">
           <span class="save-status" id="save-status" role="status"><span class="status-dot"></span><span>Открытие редактора…</span></span>
           <details class="export-menu" id="export-menu">

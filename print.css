@@ -1,6 +1,6 @@
 @page {
   size: A4;
-  margin: 20mm 15mm 20mm 30mm;
+  margin: 20mm 10mm 20mm 30mm;
 }
 
 .print-root {
@@ -11,7 +11,7 @@
   position: absolute;
   top: 0;
   left: -100000px;
-  width: 165mm;
+  width: 170mm;
   visibility: hidden;
   pointer-events: none;
 }
@@ -25,13 +25,13 @@
 .preview-pane .paper-page {
   flex: none;
   isolation: isolate;
-  margin: 20mm max(15mm, calc((100% - 210mm) / 2 + 15mm)) 20mm max(30mm, calc((100% - 210mm) / 2 + 30mm));
+  margin: 20mm max(10mm, calc((100% - 210mm) / 2 + 10mm)) 20mm max(30mm, calc((100% - 210mm) / 2 + 30mm));
 }
 
 .preview-pane .paper-page::before {
   position: absolute;
   z-index: -1;
-  inset: -20mm -15mm -20mm -30mm;
+  inset: -20mm -10mm -20mm -30mm;
   background: #fff;
   box-shadow: 0 2px 8px #18315233;
   content: "";
@@ -40,7 +40,7 @@
 .paper-page {
   box-sizing: border-box;
   position: relative;
-  width: 165mm;
+  width: 170mm;
   height: 256.7mm;
   background: #fff;
   color: #000;
@@ -98,35 +98,52 @@
   line-height: 1.45;
 }
 
-.print-institution .print-department {
+.print-institution-fields {
+  border-top: 3px double currentColor;
   margin-top: 5mm;
+  padding-top: 4mm;
+  text-align: left;
+}
+
+.print-institution-fields p {
+  display: grid;
+  grid-template-columns: 26mm minmax(0, 1fr);
+  gap: 2mm;
+  margin-bottom: 3mm;
+}
+
+.print-institution-value {
+  border-bottom: 1px solid currentColor;
 }
 
 .print-title h1,
 .print-title h2 {
   margin: 0;
-  font: bold 14pt / 1.5 "Times New Roman", "Liberation Serif", serif;
+  font: bold 20pt / 1.2 "Times New Roman", "Liberation Serif", serif;
 }
 
 .print-title h1 + p,
 .print-title h2 + p {
-  margin-top: 6mm;
-}
-
-.print-signatures {
-  width: 60%;
-  margin-left: auto;
-  text-align: left;
-}
-
-.print-signatures p + p {
-  margin-top: 2mm;
+  margin-top: 4mm;
 }
 
 .print-signature {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .6fr) repeat(2, minmax(0, 1fr));
   gap: 4mm;
+  margin-bottom: 3mm;
+  font-size: 12pt;
+  text-align: left;
+}
+
+.print-signature-field {
+  display: grid;
+  grid-template-rows: minmax(1.5em, auto) auto;
+  text-align: center;
+}
+
+.print-signature-value {
+  border-bottom: 1px solid currentColor;
 }
 
 .print-city {
