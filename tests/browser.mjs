@@ -81,7 +81,18 @@ try {
 
   await send('Page.enable');
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/Hakaton-ASM/` });
+  await waitFor(() => query("document.readyState === 'complete' && document.querySelector('#start-screen [data-icon=plus] svg') !== null"));
+  assert.equal(await query("document.querySelector('.app-shell').hidden"), true);
+  assert.equal(await query("document.querySelector('#editor').textContent"), '');
+  await click('#start-screen [data-action=new]');
+  assert.equal(await query("document.querySelectorAll('.template-card').length"), 4);
+  await click('#dialog [data-action=close]');
+  await click('#start-screen [data-action=demo]');
   await waitFor(() => query("document.querySelector('#document-title')?.textContent.includes('RC-цепи')"));
+  assert(await query("document.querySelector('.workspace-bar').getBoundingClientRect().height <= 44"));
+  assert.equal(await query("getComputedStyle(document.documentElement).overscrollBehaviorY"), 'none');
+  assert.equal(await query("document.querySelector('.document-art')"), null);
+
   const sidebarToggle = '[data-action=sidebar]';
   const sidebarWidth = "document.querySelector('.sidebar-slot').getBoundingClientRect().width";
   assert.equal(await query("document.querySelector('#sidebar').inert"), false);
@@ -162,6 +173,12 @@ try {
 
   await click(sidebarToggle);
   await send('Page.reload');
+  await waitFor(() => query("document.readyState === 'complete' && !document.querySelector('#start-screen').hidden"));
+  assert.equal(await query("document.querySelector('#editor').textContent"), '');
+  assert.equal(await query("document.querySelector('.app-shell').hidden"), true);
+  await click('#start-screen [data-action=documents]');
+  await waitFor(() => query("document.querySelector('[data-action=open-report]') !== null"));
+  await click('[data-action=open-report]');
   await waitFor(() => query("document.querySelector('[data-field=cell][data-row=\"99\"][data-col=\"1\"]')?.value === 'КОНЕЦ ТАБЛИЦЫ'"));
   assert.equal(await query("document.querySelector('[data-field=code]').value"), snippet);
   assert.equal(await query("document.querySelector('#sidebar').inert"), true);
@@ -176,11 +193,30 @@ try {
   await fill('#insert-type', 'section', 'change');
   await click('[data-action=insert]');
   assert(await query("document.querySelector('[data-selected]').closest('.notebook-section').previousElementSibling.matches('[data-level=\"2\"]')"));
-  await click('[data-action=new]');
+  await click('.sidebar [data-action=new]');
   assert.equal(await query("document.querySelectorAll('.template-card').length"), 4);
   await click('[data-template=nir]');
   assert(await query("document.querySelector('#outline').textContent.includes('Реферат')"));
-  console.log('Chrome passed: continuous notebook, contextual insertion, segments, code, sidebar, IndexedDB restore, and PDF.');
+  await click('.breadcrumbs [data-action=home]');
+  assert.equal(await query("document.querySelector('#editor').textContent"), '');
+  await evaluate(`(() => {
+    window.__pickerOpened = false;
+    document.querySelector('#import-file').click = () => { window.__pickerOpened = true; };
+  })()`);
+  await click('#start-screen [data-action=import]');
+  assert.equal(await query('window.__pickerOpened'), true);
+  await evaluate(`import('./model.mjs').then(({ makeDocument }) => {
+    const report = makeDocument('lab');
+    report.meta.title = 'Импортированный отчёт';
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([JSON.stringify(report)], 'demo.list.json', { type: 'application/json' }));
+    const field = document.querySelector('#import-file');
+    field.files = transfer.files;
+    field.dispatchEvent(new Event('change'));
+  })`);
+  await waitFor(() => query("document.querySelector('#document-title').textContent === 'Импортированный отчёт'"));
+  assert.equal(await query("document.querySelector('#start-screen').hidden"), true);
+  console.log('Chrome passed: start screen, template picker, file import, notebook, sidebar, local draft restore, and PDF.');
 } finally {
   socket?.close();
   if (browser.pid && browser.exitCode === null) {

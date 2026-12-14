@@ -11,17 +11,37 @@
   <link rel="stylesheet" href="./print.css">
 </head>
 <body>
-  <div class="app-shell">
+  <div id="start-screen" class="start-screen">
+    <header class="topbar start-header">
+      <a class="brand" href="./" aria-label="Лист, главная"><span class="brand-mark" data-icon="brand"></span><span>Лист</span></a>
+      <button type="button" class="btn btn-secondary btn-icon theme-button" data-action="theme" title="Сменить тему" aria-label="Сменить тему"><span data-icon="moon"></span></button>
+    </header>
+    <main class="start-main">
+      <h1 id="start-title" tabindex="-1">Редактор отчётов</h1>
+      <p>Начни новый документ или открой сохранённый проект.</p>
+      <div class="start-actions">
+        <button type="button" class="btn btn-primary" data-action="new"><span data-icon="plus"></span> Создать документ</button>
+        <button type="button" class="btn btn-secondary" data-action="import"><span data-icon="upload"></span> Загрузить отчёт</button>
+      </div>
+      <div class="start-links">
+        <button type="button" class="plain-button" data-action="demo">Открыть пример</button>
+        <button type="button" class="plain-button" data-action="documents">Локальные черновики</button>
+      </div>
+      <p class="start-note">Импорт .list.json. Черновики хранятся в этом профиле браузера.</p>
+      <noscript>Для работы редактора нужно включить JavaScript.</noscript>
+    </main>
+  </div>
+  <div class="app-shell" hidden>
     <div class="sidebar-slot">
       <aside class="sidebar" id="sidebar" aria-label="Навигация по документу">
         <div class="sidebar-top">
-          <a class="brand" href="./" aria-label="Лист, рабочая область">
+          <a class="brand" href="./" data-action="home" aria-label="Лист, главная">
             <span class="brand-mark" data-icon="brand"></span>
             <span>Лист<small>Редактор учебных отчётов</small></span>
           </a>
           <div class="sidebar-controls">
             <button class="btn" data-action="new"><span data-icon="plus"></span> Новый отчёт</button>
-            <button class="btn btn-icon shelf-button" data-action="documents" title="Мои отчёты" aria-label="Мои отчёты"><span data-icon="folder"></span></button>
+
           </div>
         </div>
         <div class="sidebar-caption">Структура документа</div>
@@ -37,7 +57,7 @@
       <header class="topbar">
         <div class="topbar-start">
           <button type="button" class="btn btn-secondary btn-icon" data-action="sidebar" aria-controls="sidebar" aria-expanded="true" aria-label="Свернуть левую панель" title="Свернуть левую панель"><span data-icon="sidebar"></span></button>
-          <div class="breadcrumbs"><span data-icon="book"></span><span>Мои отчёты</span><span data-icon="chevron"></span><strong id="crumb">Лабораторная работа</strong></div>
+          <div class="breadcrumbs"><span data-icon="book"></span><a href="./" data-action="home">Главная</a><span data-icon="chevron"></span><strong id="crumb">Лабораторная работа</strong></div>
         </div>
         <div class="top-actions">
           <span class="save-status" id="save-status" role="status"><span class="status-dot"></span><span>Открытие редактора…</span></span>
@@ -55,11 +75,8 @@
         <div class="document-head">
           <div class="document-heading">
             <div class="document-kicker" id="document-kind"></div>
-            <h1 class="document-title" id="document-title"></h1>
+            <h1 class="document-title" id="document-title" tabindex="-1"></h1>
             <p class="document-meta" id="document-course"></p>
-          </div>
-          <div class="document-art" aria-hidden="true">
-            <span class="document-art-sheet"><i></i><i></i><i></i></span>
           </div>
           <button class="btn btn-secondary meta-button" data-action="metadata"><span data-icon="sliders"></span> Титульный лист</button>
         </div>
@@ -82,7 +99,6 @@
           <p class="preview-description">Страницы A4 с автоматически собранным содержанием.</p>
           <div class="preview-pane" id="preview-pane" aria-label="Предпросмотр отчёта" tabindex="0"></div>
         </div>
-        <noscript>Для работы редактора нужно включить JavaScript.</noscript>
       </main>
     </div>
   </div>

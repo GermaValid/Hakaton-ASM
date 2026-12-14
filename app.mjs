@@ -6,6 +6,8 @@ import { getPreference, setPreference, getReport, listReports, putReport, newKey
 import { icon } from './icons.mjs';
 
 const $ = selector => document.querySelector(selector);
+const startScreen = $('#start-screen');
+const appShell = $('.app-shell');
 const editor = $('#editor');
 const outline = $('#outline');
 const dialog = $('#dialog');
@@ -82,8 +84,32 @@ function updateDocument(next, nextKey = newKey(), preferredBlock) {
   setPreference('section:' + key, active);
   editingText = new Set();
   view = 'edit';
+  startScreen.hidden = true;
+  appShell.hidden = false;
   render();
   save();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  $('#document-title').focus({ preventScroll: true });
+}
+
+function goHome() {
+  view = 'edit';
+  invalidatePaper();
+  appShell.hidden = true;
+  startScreen.hidden = false;
+  editor.replaceChildren();
+  preview.replaceChildren();
+  outline.replaceChildren();
+  $('#document-title').textContent = '';
+  $('#document-kind').textContent = '';
+  $('#document-course').textContent = '';
+  $('#crumb').textContent = '';
+  doc = null;
+  key = null;
+  index = null;
+  ++saveRevision;
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  $('#start-title').focus({ preventScroll: true });
 }
 
 function notice(message) {
@@ -448,7 +474,7 @@ function openDialog(title, body, footer = '', onSubmit) {
 }
 
 function chooseTemplate() {
-  openDialog('Новый отчёт', `<div class="template-grid">
+  openDialog('Создать документ', `<div class="template-grid">
     ${Object.entries(TEMPLATES).map(([id, template]) => `<button type="button" class="template-card" data-action="template" data-template="${id}">
       <span class="template-icon">${icon(template.icon, 22)}</span><strong>${esc(template.name)}</strong><small>${esc(template.description)}</small>
     </button>`).join('')}
@@ -483,10 +509,10 @@ function metadataDialog() {
 
 async function showDocuments() {
   const reports = await listReports().catch(() => []);
-  openDialog('Мои отчёты', reports.length ? `<div class="shelf-list">${reports.map(record =>
+  openDialog('Локальные черновики', reports.length ? `<div class="shelf-list">${reports.map(record =>
     `<button class="shelf-item" type="button" data-action="open-report" data-id="${esc(record.key)}">
       <span class="template-icon">${icon(TEMPLATES[record.doc.template]?.icon || 'file')}</span><span><strong>${esc(record.doc.meta.title || 'Отчёт без названия')}</strong><small>${esc(TEMPLATES[record.doc.template]?.short || '')}</small></span>${icon('chevron')}
-    </button>`).join('')}</div>` : '<p>Здесь появятся сохранённые в браузере отчёты.</p>',
+    </button>`).join('')}</div>` : '<p>В этом профиле браузера ещё нет черновиков.</p>',
   `${button('import', 'Открыть файл', 'upload')}${button('new', 'Новый отчёт', 'plus')}`);
 }
 
@@ -597,8 +623,10 @@ function changeTheme() {
   const dark = document.documentElement.dataset.theme !== 'dark';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   setPreference('theme', dark ? 'dark' : 'light');
-  $('.theme-button span').innerHTML = icon(dark ? 'sun' : 'moon');
-  $('.theme-button').setAttribute('aria-pressed', String(dark));
+  for (const button of document.querySelectorAll('.theme-button')) {
+    button.querySelector('span').innerHTML = icon(dark ? 'sun' : 'moon');
+    button.setAttribute('aria-pressed', String(dark));
+  }
 }
 
 function setSidebar(expanded) {
@@ -665,8 +693,14 @@ function removeBlock(result) {
 document.addEventListener('click', async event => {
   const target = event.target.closest('[data-action]');
   const action = target?.dataset.action;
-  if (!doc || !action) return;
-  const result = locate(target.closest('[data-block]')?.dataset.block);
+  if (!action) return;
+  if (action === 'home') {
+    event.preventDefault();
+    goHome();
+    return;
+  }
+  if (!doc && !['new', 'documents', 'close', 'template', 'demo', 'open-report', 'import', 'theme'].includes(action)) return;
+  const result = doc && locate(target.closest('[data-block]')?.dataset.block);
   const block = result?.block;
   try {
     switch (action) {
@@ -678,9 +712,8 @@ document.addEventListener('click', async event => {
       case 'demo': {
         const demo = action === 'demo';
         const next = makeDocument(demo ? 'lab' : target.dataset.template, demo);
-        dialog.close();
+        if (dialog.open) dialog.close();
         updateDocument(next);
-        window.scrollTo(0, 0);
         break;
       }
       case 'open-report': {
@@ -690,7 +723,6 @@ document.addEventListener('click', async event => {
         dialog.close();
         const section = getPreference('section:' + report.key);
         updateDocument(next, report.key, section);
-        window.scrollTo(0, 0);
         break;
       }
       case 'import': upload.click(); break;
@@ -868,25 +900,8 @@ document.addEventListener('keydown', event => {
   }
 });
 
-async function start() {
+function start() {
   setSidebar(getPreference('sidebar') !== 'collapsed');
-  const theme = getPreference('theme');
-  if (theme === 'dark') changeTheme();
-  const previous = getPreference('active');
-  if (previous) {
-    try {
-      const record = await getReport(previous);
-      if (record) {
-        const restored = readDocument(record.doc);
-        const section = getPreference('section:' + previous);
-        updateDocument(restored, previous, section);
-        return;
-      }
-    } catch {
-      notice('Предыдущий отчёт не удалось открыть.');
-    }
-  }
-  const demo = makeDocument('lab', true);
-  updateDocument(demo);
+  if (getPreference('theme') === 'dark') changeTheme();
 }
 start();
