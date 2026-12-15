@@ -1,3 +1,4 @@
+import { formulaExamples } from '../formula.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -84,6 +85,9 @@ try {
   await waitFor(() => query("document.readyState === 'complete' && document.querySelector('#start-screen [data-icon=plus] svg') !== null"));
   assert.equal(await query("document.querySelector('.app-shell').hidden"), true);
   assert.equal(await query("document.querySelector('#editor').textContent"), '');
+  await click('[data-action=ai]');
+  assert(await query("document.querySelector('#ai-prompt').value.includes('llms.txt')"));
+  await click('dialog [data-action=close]');
   await click('#start-screen [data-action=new]');
   assert.equal(await query("document.querySelectorAll('.template-card').length"), 4);
   await click('#dialog [data-action=close]');
@@ -121,7 +125,7 @@ try {
   assert.equal(await query("document.querySelectorAll('#editor .kind-figure, #editor .kind-table').length"), 2);
   assert.equal(await query("document.querySelectorAll('#outline [style*=\"4\"]').length"), 1);
   await click('[data-action=formula-help]');
-  assert.equal(await query("document.querySelectorAll('.formula-help:not([hidden]) button').length"), 22);
+  assert.equal(await query("document.querySelectorAll('.formula-help:not([hidden]) button').length"), formulaExamples.simple.length);
   await evaluate("document.querySelector('.formula-input').select()");
   await click('.formula-help button');
   assert.equal(await query("document.querySelector('.formula-input').value"), 'sum(i=1,n,a_i)');
