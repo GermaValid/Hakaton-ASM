@@ -147,7 +147,7 @@ function renderHeader() {
   const { meta } = doc;
   $('#crumb').textContent = template.short;
   $('#document-kind').textContent = template.name + (meta.number && ['lab', 'hw'].includes(doc.template) ? ' № ' + meta.number : '');
-  $('#document-title').textContent = meta.title.trim() || 'Отчёт без названия';
+  $('#document-title').textContent = meta.title.trim() || 'Без названия';
   $('#document-course').textContent = [meta.course, meta.group].filter(Boolean).join(' · ');
   const total = Object.values(index.counts).reduce((sum, count) => sum + count, 0) - index.counts.section;
   $('#workspace-summary').textContent = `${index.counts.section} ${declension(index.counts.section, ['сегмент', 'сегмента', 'сегментов'])} · ${total} ${declension(total, ['блок', 'блока', 'блоков'])}`;
@@ -489,7 +489,12 @@ function metadataDialog() {
   const profile = titleProfile(doc);
   const reportFields = ['course', 'number', 'variant'];
   const report = profile.kind === 'report';
-  const fields = Object.entries(metadataFields).filter(([name]) =>
+  const manualFields = {
+    title: 'Название методички', course: 'Дисциплина', author: 'Составитель или коллектив авторов',
+    group: 'Для кого (например, студентов 3-го курса)', faculty: 'Факультет', department: 'Кафедра',
+    city: 'Город', year: 'Год'
+  };
+  const fields = profile.kind === 'manual' ? Object.entries(manualFields) : Object.entries(metadataFields).filter(([name]) =>
     report ? !['consultant', 'reviewer'].includes(name) : !reportFields.includes(name) && (name !== 'reviewer' || doc.template === 'rpz'));
   const rpzType = doc.template === 'rpz' ? `<label class="field"><span class="field-label">Вид РПЗ</span>
     <select name="rpzType">
@@ -515,7 +520,7 @@ async function showDocuments() {
   const reports = await listReports().catch(() => []);
   openDialog('Локальные черновики', reports.length ? `<div class="shelf-list">${reports.map(record =>
     `<button class="shelf-item" type="button" data-action="open-report" data-id="${esc(record.key)}">
-      <span class="template-icon">${icon(TEMPLATES[record.doc.template]?.icon || 'file')}</span><span><strong>${esc(record.doc.meta.title || 'Отчёт без названия')}</strong><small>${esc(TEMPLATES[record.doc.template]?.short || '')}</small></span>${icon('chevron')}
+      <span class="template-icon">${icon(TEMPLATES[record.doc.template]?.icon || 'file')}</span><span><strong>${esc(record.doc.meta.title || 'Без названия')}</strong><small>${esc(TEMPLATES[record.doc.template]?.short || '')}</small></span>${icon('chevron')}
     </button>`).join('')}</div>` : '<p>В этом профиле браузера ещё нет черновиков.</p>',
   `${button('import', 'Открыть файл', 'upload')}${button('new', 'Новый отчёт', 'plus')}`);
 }
@@ -710,8 +715,8 @@ document.addEventListener('click', async event => {
   const action = target?.dataset.action;
   if (!action) return;
   if (action === 'ai') {
-    openDialog('Отчёт с помощью ИИ', `<p>Скопируйте запрос в чат и добавьте задание, данные и требования преподавателя.</p>
-      <textarea readonly rows="5" aria-label="Запрос для ИИ" id="ai-prompt">Подготовь отчёт по инструкции https://germavalid.github.io/Hakaton-ASM/llms.txt и приложи PDF и редактируемый .list.json. Моё задание — </textarea>
+    openDialog('Документ с помощью ИИ', `<p>Скопируйте запрос в чат и добавьте задание, данные и требования преподавателя.</p>
+      <textarea readonly rows="5" aria-label="Запрос для ИИ" id="ai-prompt">Подготовь документ по инструкции https://germavalid.github.io/Hakaton-ASM/llms.txt и приложи PDF и редактируемый .list.json. Моё задание — </textarea>
       <p>Если чат не умеет создавать PDF, загрузите полученный .list.json в «Лист» и выберите «Сохранить PDF».</p>
       <p><a href="https://github.com/GermaValid/Hakaton-ASM#list-mcp" target="_blank" rel="noopener">Подключить локальный MCP-сервер</a></p>`,
       button('copy-ai', 'Скопировать запрос', 'file') + button('close', 'Закрыть', 'check'));
@@ -764,6 +769,7 @@ document.addEventListener('click', async event => {
       }
       case 'theme': changeTheme(); break;
       case 'navigate': navigate(target.dataset.id); break;
+      case 'prepend-section': insertBlock('section', {blocks:doc.blocks, position:0, parent:null}); break;
       case 'new-root': appendBlock('section', 'root'); break;
       case 'append': appendBlock(target.dataset.type, target.closest('[data-parent]').dataset.parent); break;
       case 'insert': {
@@ -939,7 +945,7 @@ upload.addEventListener('change', async () => {
     const imported = readDocument(await file.text());
     if (dialog.open) dialog.close();
     updateDocument(imported);
-    notice('Отчёт открыт.');
+    notice('Документ открыт.');
   } catch (error) {
     notice(error.message || 'Не удалось открыть файл проекта.');
   }

@@ -25,6 +25,12 @@ function newPage(stage) {
   return { page, content };
 }
 
+function titleDate(meta) {
+  const city = meta.city.trim() || 'Москва';
+  const year = meta.year.trim() || String(new Date().getFullYear());
+  return element('p', 'print-city', `${city} ${year} г.`);
+}
+
 function addTitle(page, doc) {
   const { meta } = doc;
   const profile = titleProfile(doc);
@@ -39,7 +45,7 @@ function addTitle(page, doc) {
   const name = element('div');
   name.append(
     element('p', '', 'Министерство науки и высшего образования Российской Федерации'),
-    element('p', '', 'Федеральное государственное бюджетное образовательное учреждение высшего образования'),
+    element('p', '', 'Федеральное государственное автономное образовательное учреждение высшего образования'),
     element('p', '', '«Московский государственный технический университет имени Н. Э. Баумана (национальный исследовательский университет)»'),
     element('p', '', '(МГТУ им. Н. Э. Баумана)')
   );
@@ -54,7 +60,18 @@ function addTitle(page, doc) {
   institution.append(institutionFields);
 
   const title = element('div', 'print-title');
-  title.append(element('h1', '', profile.heading.toUpperCase()), element('p', '', profile.subtitle));
+  title.append(element('h1', '', profile.heading.toUpperCase()));
+  if (profile.kind === 'manual') {
+    title.append(element('p', '', '«' + (meta.title.trim() || 'Без названия') + '»'));
+    if (meta.course) title.append(element('p', '', 'по дисциплине «' + meta.course + '»'));
+    if (meta.group) title.append(element('p', '', 'Для ' + meta.group));
+    const authors = element('div', 'print-authors');
+    if (meta.author) authors.append(element('p', '', 'Авторский состав'), element('p', '', meta.author));
+    titlePage.append(institution, title, authors, titleDate(meta));
+    page.content.append(titlePage);
+    return crest.decode();
+  }
+  title.append(element('p', '', profile.subtitle));
   if (profile.kind === 'report' && meta.course) title.append(element('p', '', 'по курсу «' + meta.course + '»'));
   title.append(element('p', '', (profile.kind === 'report' ? 'на тему ' : 'На тему ') + '«' + (meta.title.trim() || 'Без названия') + '»'));
   if (profile.kind === 'report' && meta.variant) title.append(element('p', '', 'Вариант № ' + meta.variant));
@@ -80,9 +97,7 @@ function addTitle(page, doc) {
     signatures.append(row);
   }
 
-  const city = meta.city.trim() || 'Москва';
-  const year = meta.year.trim() || String(new Date().getFullYear());
-  titlePage.append(institution, title, signatures, element('p', 'print-city', `${city} ${year} г.`));
+  titlePage.append(institution, title, signatures, titleDate(meta));
   page.content.append(titlePage);
   return crest.decode();
 }

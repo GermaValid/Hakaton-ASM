@@ -30,6 +30,8 @@ export function enableDrag({editor, outline, locate, root, moved}) {
 
   function destinationAt(hit, y) {
     if (!hit) return;
+    const start = hit.closest('[data-document-start]');
+    if (start) return {parent:null, blocks:root(), position:0, element:start, side:'inside', label:'В начало документа'};
     const link = hit.closest('.outline-link');
     const end = hit.closest('.compact-insert');
     if (link || end) {

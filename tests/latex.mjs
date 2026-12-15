@@ -8,6 +8,7 @@ const output = process.argv[2];
 assert(output, 'Pass an output folder for the TeX fixtures.');
 
 for (const [name, template, titleCommand] of [
+  ['manual', 'manual', 'begin{titlepage}'],
   ['lab', 'lab', 'makereporttitle'],
   ['hw', 'hw', 'makereporttitle'],
   ['nir', 'nir', 'makeresearchtitle'],
@@ -46,6 +47,12 @@ for (const [name, template, titleCommand] of [
   const { source, assets } = buildLatex(readDocument(JSON.stringify(doc)));
   assert(source.includes('\\documentclass{bmstu}'));
   assert(source.includes('\\' + titleCommand + '\n'));
+  assert(source.includes('государственное автономное образовательное учреждение'));
+  if (name === 'manual') {
+    assert(source.includes('МЕТОДИЧЕСКИЕ УКАЗАНИЯ'));
+    assert(source.includes('Иванов И. И.'));
+    assert(!source.includes('Петров П. П.'));
+  }
   const directory = join(output, name);
   await mkdir(join(directory, 'images'), { recursive: true });
   await Promise.all([

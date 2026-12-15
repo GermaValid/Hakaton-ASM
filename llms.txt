@@ -1,10 +1,10 @@
 # Лист — отчёты МГТУ им. Н. Э. Баумана
 
 По просьбе пользователя подготовь два вложения: report.pdf и редактируемый report.list.json.
-Редактор https://germavalid.github.io/Hakaton-ASM/ → «Загрузить отчёт».
+Редактор https://germavalid.github.io/Hakaton-ASM/ → «Загрузить документ».
 Не придумывай измерения, источники и персональные данные. Заполни только известные поля.
 
-1. Если подключён MCP list-bmstu, вызови get_template с template: lab (лабораторная), hw (ДЗ), nir (НИР) или rpz (РПЗ).
+1. Если подключён MCP list-bmstu, вызови get_template с template: lab (лабораторная), hw (ДЗ), nir (НИР), rpz (РПЗ) или manual (методические указания). Для manual укажи в meta.author составителей, в meta.course дисциплину, в meta.group аудиторию в родительном падеже, например «студентов 3-го курса».
 Заполни возвращённый document. Передай его в render_report как {"document": ...}.
 Приложи оба файла из files или двух встроенных ресурсов. Не выдавай локальные пути за публичные ссылки.
 2. Если MCP нет, но доступны скачивание, Node.js 22+ и Chrome/Chromium, используй автономный генератор
@@ -16,7 +16,7 @@ node list-mcp.mjs template lab > draft.json
 node list-mcp.mjs render draft.json .
 Команда вернёт пути обоих файлов. Для нестандартного пути браузера задай CHROME.
 3. Если запуск кода недоступен, создай хотя бы файл report.list.json или верни чистый JSON.
-Назови ограничение и подскажи пользователю «Загрузить отчёт» → «Сохранить PDF». Не имитируй вложения.
+Назови ограничение и подскажи пользователю «Загрузить документ» → «Сохранить PDF». Не имитируй вложения.
 
 Минимальный пример документа:
 {"schemaVersion":1,"template":"lab","meta":{"title":"Закон Ома","course":"Электротехника","number":"1","author":"","group":"","supervisor":"","department":"ИУ3","city":"Москва","year":"2026"},"blocks":[{"type":"section","title":"Основная часть","blocks":[{"type":"section","title":"Теоретический раздел","blocks":[{"type":"text","text":"Сила тока определяется по закону Ома."},{"type":"formula","mode":"simple","expression":"I=U/R","explain":true,"variables":[{"symbol":"I","description":"сила тока, А"},{"symbol":"U","description":"напряжение, В"},{"symbol":"R","description":"сопротивление, Ом"}]}]}]}]}

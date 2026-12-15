@@ -8,6 +8,25 @@ const preamble = String.raw`% Сборка: latexmk -pdf report.tex (требу�
 \documentclass{bmstu}
 \usepackage{longtable}
 
+% Общая шапка для всех видов документов, в том числе старых версий класса.
+\renewcommand{\titlepageheader}[2]{%
+  \begin{minipage}{0.14\linewidth}
+    \includegraphics[width=0.93\linewidth]{bmstu-logo}
+  \end{minipage}\hfill
+  \begin{minipage}{0.84\linewidth}
+    \centering\singlespacing\small
+    Министерство науки и высшего образования Российской Федерации\par
+    Федеральное государственное автономное образовательное учреждение высшего образования\par
+    <<Московский государственный технический университет имени Н.~Э.~Баумана
+    (национальный исследовательский университет)>>\par
+    (МГТУ им. Н.~Э.~Баумана)
+  \end{minipage}\par
+  \vspace{4mm}\hrule height 0.8mm\vspace{1mm}\hrule\vspace{4mm}
+  {\small\raggedright
+    ФАКУЛЬТЕТ \longunderline{<<#1>>}\par\vspace{3mm}
+    КАФЕДРА \longunderline{<<#2>>}\par}
+}
+
 % В «Листе» номера объектов сквозные, независимо от раздела.
 \counterwithout{figure}{chapter}
 \counterwithout{table}{chapter}
@@ -46,6 +65,26 @@ function titlePage(doc) {
   const supervisor = line(meta.supervisor) || "~";
   const consultant = line(meta.consultant);
   const date = [line(meta.city) || "Москва", line(meta.year) || String.raw`\the\year`].join(" ");
+
+  if (profile.kind === "manual") {
+    return String.raw`\begin{titlepage}
+\centering
+\titlepageheader{${faculty}}{${department}}
+\vfill
+{\LARGE\bfseries ${line(profile.heading.toUpperCase())}\par}
+\vspace{5mm}
+{\Large <<${title}>>\par}
+${meta.course ? String.raw`по дисциплине <<${line(meta.course)}>>\par` : ""}
+${meta.group ? String.raw`Для ${line(meta.group)}\par` : ""}
+\vfill
+${meta.author ? String.raw`Авторский состав\par ${line(meta.author)}\par` : ""}
+\vfill
+${date} г.
+\end{titlepage}
+\setcounter{page}{2}
+\maketableofcontents
+\clearpage`;
+  }
 
   let macro;
   let fields;

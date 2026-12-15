@@ -445,3 +445,17 @@ svg { display: block; flex-shrink: 0; }
 }
 [data-drop=before]::after { top: -7px; }
 [data-drop=after]::after { bottom: -7px; }
+
+.document-start, .start-shortcut {
+  align-items: center; justify-content: center; gap: 5px;
+  color: var(--muted); font-size: 12px; font-weight: 600;
+  border-radius: 9px; border: 1px dashed transparent;
+}
+.document-start { display: flex; width: 100%; background: transparent; padding: 6px; margin: 0 0 7px; }
+.document-start::before, .document-start::after { content: ''; height: 1px; background: var(--border); flex: 1; }
+.document-start:hover, .dragging [data-document-start] { color: var(--blue); background: var(--blue-soft); border-color: var(--blue); }
+.start-shortcut { display: none; }
+.dragging .start-shortcut { display: flex; position: absolute; inset: 2px; }
+.dragging .workspace-bar > :not(.start-shortcut) { visibility: hidden; }
+.dragging [data-document-start][data-drop] { background: var(--blue); color: white; }
+.template-card[data-template=manual] { grid-column: 1 / -1; }

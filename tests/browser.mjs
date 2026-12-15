@@ -90,7 +90,7 @@ try {
   assert(await query("document.querySelector('#ai-prompt').value.includes('llms.txt')"));
   await click('dialog [data-action=close]');
   await click('#start-screen [data-action=new]');
-  assert.equal(await query("document.querySelectorAll('.template-card').length"), 4);
+  assert.equal(await query("document.querySelectorAll('.template-card').length"), 5);
   await click('#dialog [data-action=close]');
   await click('#start-screen [data-action=demo]');
   await waitFor(() => query("document.querySelector('#document-title')?.textContent.includes('RC-цепи')"));
@@ -224,7 +224,7 @@ try {
   await click('[data-action=insert]');
   assert(await query("document.querySelector('[data-selected]').closest('.notebook-section').previousElementSibling.matches('[data-level=\"2\"]')"));
   await click('.sidebar [data-action=new]');
-  assert.equal(await query("document.querySelectorAll('.template-card').length"), 4);
+  assert.equal(await query("document.querySelectorAll('.template-card').length"), 5);
   await click('[data-template=nir]');
   assert(await query("document.querySelector('#outline').textContent.includes('Реферат')"));
   await click('.breadcrumbs [data-action=home]');
@@ -286,6 +286,41 @@ try {
   await release(point);
   await del();
   assert(await query("!document.querySelector('.kind-formula')"));
+  await click('.sidebar [data-action=new]');
+  await click('[data-template=manual]');
+  assert(await query("document.querySelector('#outline').textContent.includes('Критерии оценивания')"));
+  await click('[data-action=metadata]');
+  await fill('dialog [name=title]','Методы измерения');
+  await fill('dialog [name=author]','Смирнова А. А.');
+  await fill('dialog [name=group]','студентов 3-го курса');
+  await fill('dialog [name=course]','Электротехника');
+  await click('dialog [type=submit]');
+  await click('.document-start');
+  await fill('[data-selected] input[data-field=section-title]','Предисловие');
+  assert(await query("document.querySelector('#editor > :first-child input').value === 'Предисловие'"));
+  await delay(120);
+  async function toStart(source, destination) {
+    const from = await targetPoint(source);
+    await press(from);
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,x:from.x+15,y:from.y});
+    const to = await query(`(() => {
+      const r=document.querySelector(${JSON.stringify(destination)}).getBoundingClientRect();
+      return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)};
+    })()`);
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...to});
+    assert(await query("!!document.querySelector('[data-document-start][data-drop=inside]')"));
+    await release(to);
+  }
+  await toStart('#editor > section:nth-child(2) > header','.document-start');
+  assert(await query("document.querySelector('#editor > :first-child input').value === 'Введение'"));
+  assert.equal(await query("document.querySelectorAll('#editor > :first-child section').length"),2);
+  await toStart('#editor > section:last-of-type .block-header','.start-shortcut');
+  assert(await query("document.querySelector('#editor > :first-child').matches('.kind-text')"));
+  await click('[data-action=preview]');
+  await waitFor(()=>query("!!document.querySelector('#preview-pane .print-authors')"));
+  const cover = await query("document.querySelector('#preview-pane .print-titlepage').textContent");
+  for (const field of ['автономное','МЕТОДИЧЕСКИЕ УКАЗАНИЯ','Методы измерения','Смирнова А. А.','Электротехника','Для студентов 3-го курса']) assert(cover.includes(field));
+  assert(!cover.includes('Подпись') && !cover.includes('бюджетное'));
   console.log('Chrome passed: start screen, template picker, file import, notebook, sidebar, local draft restore, and PDF.');
 } finally {
   socket?.close();

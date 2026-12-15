@@ -52,6 +52,7 @@ jobs:
           texts = [page.extract_text().strip() for page in pages]
           assert len(texts) > 3 and all(texts), "Unexpected empty or missing PDF pages"
           assert len(pages[0].images) == 1, "The title page must have the crest"
+          assert "автономное" in texts[0] and "бюджетное" not in texts[0]
           assert "ФАКУЛЬТЕТ" in texts[0] and "КАФЕДРА" in texts[0]
           assert texts[1].splitlines()[-1].strip() == "2", "Document page number is missing"
           for number, (page, text) in enumerate(zip(pages, texts), start=1):
@@ -81,7 +82,7 @@ jobs:
           ref: a7d765d6bbe29d067fb99da42c0bfc7a6126e04e
           path: .ci/bmstu-upstream
           persist-credentials: false
-      - name: Compile the five bmstu title profiles
+      - name: Compile all six bmstu title profiles
         run: |
           node tests/latex.mjs .ci/fixtures
           docker run --rm --network none \
@@ -89,7 +90,7 @@ jobs:
             --volume "$PWD/.ci/bmstu-upstream/bmstu:/bmstu:ro" \
             --workdir /reports --env TEXINPUTS=/bmstu: \
             ghcr.io/xu-cheng/texlive-historic-alpine:2025 sh -ec '
-              for profile in lab hw nir coursework thesis; do
+              for profile in lab hw nir coursework thesis manual; do
                 (
                   cd "$profile"
                   pdflatex -interaction=nonstopmode -halt-on-error report.tex > pass-1.log || { tail -60 pass-1.log; exit 1; }

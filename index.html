@@ -17,11 +17,11 @@
       <button type="button" class="btn btn-secondary btn-icon theme-button" data-action="theme" title="Сменить тему" aria-label="Сменить тему"><span data-icon="moon"></span></button>
     </header>
     <main class="start-main">
-      <h1 id="start-title" tabindex="-1">Редактор отчётов</h1>
-      <p>Начни новый документ или открой сохранённый проект.</p>
+      <h1 id="start-title" tabindex="-1">Редактор отчётов и методичек</h1>
+      <p>Выберите шаблон или откройте сохранённый проект.</p>
       <div class="start-actions">
         <button type="button" class="btn btn-primary" data-action="new"><span data-icon="plus"></span> Создать документ</button>
-        <button type="button" class="btn btn-secondary" data-action="import"><span data-icon="upload"></span> Загрузить отчёт</button>
+        <button type="button" class="btn btn-secondary" data-action="import"><span data-icon="upload"></span> Загрузить документ</button>
       </div>
       <div class="start-links">
         <button type="button" class="plain-button" data-action="demo">Открыть пример</button>
@@ -41,7 +41,7 @@
             <span>Лист<small>Редактор учебных отчётов</small></span>
           </a>
           <div class="sidebar-controls">
-            <button class="btn" data-action="new"><span data-icon="plus"></span> Новый отчёт</button>
+            <button class="btn" data-action="new"><span data-icon="plus"></span> Новый документ</button>
 
           </div>
         </div>
@@ -91,9 +91,13 @@
             <select id="insert-type" aria-label="Тип нового блока" aria-describedby="insert-context"></select>
             <span id="insert-context" class="insert-context"></span>
           </div>
+          <span class="start-shortcut" data-document-start>↑ В начало документа</span>
           <span class="workspace-summary" id="workspace-summary"></span>
         </div>
         <div class="workspace-panel" id="editor-view">
+          <button type="button" class="document-start" data-action="prepend-section" data-document-start>
+            <span data-icon="plus"></span><span>Раздел в начале</span>
+          </button>
           <div class="editor" id="editor" aria-label="Блоки документа"></div>
         </div>
         <div class="workspace-panel preview-layout" id="preview-view" hidden>

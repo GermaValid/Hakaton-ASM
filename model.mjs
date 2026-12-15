@@ -23,6 +23,12 @@ export const TEMPLATES = {
     description: 'Исследовательская, расчётная и проектная части',
     icon: 'file',
   },
+  manual: {
+    name: 'Методические указания',
+    short: 'Методичка',
+    description: 'Для преподавателей. Теория, задания, требования к отчёту и критерии оценки',
+    icon: 'book',
+  },
 };
 
 const BLOCK_TYPES = ['section', 'text', 'code', 'figure', 'formula', 'table'];
@@ -50,6 +56,16 @@ const templateLayouts = {
     ['Заключение'],
   ],
   nir: [['Реферат'], ...researchLayout],
+  manual: [
+    ['Введение', ['Цель и задачи'], ['Ожидаемые результаты обучения']],
+    ['Теоретические сведения'],
+    ['Практическая часть', ['Оборудование и программное обеспечение'],
+      ['Порядок выполнения работы'], ['Варианты заданий'], ['Пример выполнения']],
+    ['Требования к отчёту'],
+    ['Контрольные вопросы'],
+    ['Критерии оценивания'],
+    ['Рекомендуемая литература'],
+  ],
   rpz: researchLayout,
 };
 
@@ -173,6 +189,7 @@ export function makeDocument(template = 'lab', demo = false) {
 
 export function titleProfile(doc) {
   const { template, meta } = doc;
+  if (template === 'manual') return { kind: 'manual', heading: 'Методические указания' };
   const language = {
     lab: 'лабораторной работе',
     hw: 'домашнему заданию',

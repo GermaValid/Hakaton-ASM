@@ -9,11 +9,11 @@ for (const [mode,examples] of Object.entries(formulaExamples)) {
   for (const [example] of examples) parseFormula(example,mode);
 }
 const dir = mkdtempSync(join(tmpdir(),'list-test-'));
-const doc = {template:'hw',meta:{title:'Тест MCP'},blocks:[{type:'section',title:'Решение',blocks:[
+const doc = {template:'manual',meta:{title:'Тест MCP'},blocks:[{type:'section',title:'Решение',blocks:[
   {type:'text',text:'Закон Ома'}, {type:'formula',expression:'I=U/R'}]}]};
 const call = (name,args)=>['tools/call',{name,arguments:args}];
 const requests = [['initialize',{protocolVersion:'2025-06-18'}],['notifications/initialized'],['tools/list'],
-  ...['lab','nir','hw','rpz'].map(template=>call('get_template',{template})),
+  ...['lab','nir','hw','rpz','manual'].map(template=>call('get_template',{template})),
   call('render_report',{document:{...doc,blocks:[{type:'formula',expression:'log('}]}})];
 if (!process.env.SKIP_PDF) requests.push(call('render_report',{document:doc}));
 try {
@@ -25,10 +25,10 @@ try {
   assert.equal(responses.length,requests.length-1);
   assert.equal(responses[0].protocolVersion,'2025-06-18');
   assert.equal(responses[1].tools.length,2);
-  for (const r of responses.slice(2,6)) readDocument(JSON.parse(r.content[0].text).document);
-  assert(responses[6].isError);
+  for (const r of responses.slice(2,7)) readDocument(JSON.parse(r.content[0].text).document);
+  assert(responses[7].isError);
   if (!process.env.SKIP_PDF) {
-    const {content,isError} = responses[7];
+    const {content,isError} = responses[8];
     assert(!isError,content[0].text);
     const [pdf,json] = JSON.parse(content[0].text).files.map(path=>readFileSync(path));
     assert(pdf.length>10000 && pdf.toString('ascii',0,5)==='%PDF-');
