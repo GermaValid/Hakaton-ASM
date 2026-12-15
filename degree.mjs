@@ -23,7 +23,7 @@ export function renderDegree(doc, panel) {
       <button class="plain-button" data-iu="check">Проверить комплект</button></div>
     <div class="iu-result" hidden role="status"></div>
     <details data-part="front"><summary>Бланки и аннотация</summary>
-      <p>Загрузите каждую подписанную страницу как отдельное изображение. До загрузки в документе будет место для бланка.</p>
+      <p>Загрузите каждую подписанную страницу как отдельное изображение. До загрузки в документе будет место для бланка. Подписанные страницы хранятся вместе с проектом. Не передавайте их в сторонний чат без согласия подписавших.</p>
       <div class="iu-forms">${spec.forms.map((name,i)=>upload(d.forms[i],'forms',i,name)).join('')}</div>
       ${v?'':'<label>Рекомендованная оценка на титульном листе<input data-iu-field="grade" value="'+esc(d.grade)+'" maxlength="24"></label>'}
       <h3>Аннотация ${v?'· страница 5':'· по желанию'}</h3>

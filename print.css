@@ -392,10 +392,11 @@
 .sheet-image { display: block; width: 100%; height: 228mm; padding: 2mm; object-fit: contain; }
 .sheet-stamp { position:absolute; bottom:0; right:0; width:185mm; height:55mm; display:grid; grid-template-columns: 67mm 118mm; border: .4mm solid black; font: italic 10pt/1.1 'Arial Narrow',Arial,sans-serif; text-align:center; }
 .stamp-names { border-collapse: collapse; table-layout:fixed; width:100%; }
-.stamp-names td { border:.25mm solid black; overflow-wrap:anywhere; font-size:8pt; padding:0; height:7mm; }
+.stamp-names td { border:.25mm solid black; overflow-wrap:anywhere; font-size:8pt; padding:0; height:4.9mm; }
 .stamp-names td:nth-child(3):not(:empty), .stamp-names tr:first-child td:nth-child(3) { width:27mm; }
 .stamp-info { display:grid; grid-template-columns: 60mm 58mm; grid-template-rows:15mm 19mm 6mm 15mm; }
 .stamp-info > div { border:.25mm solid black; display:grid; align-items:center; white-space: pre-line; overflow-wrap:anywhere; }
 .stamp-type { grid-column:1/3; font-size:13pt; }
 .stamp-caption { grid-row:2/5; font-size:13pt; padding:1mm; }
-.stamp-scale { align-items:start !important; font-size:9pt; }
+.stamp-scale { grid-template-columns: 1fr 1fr 1.4fr; font-size:9pt; }
+.stamp-scale span { height:100%; border-right:.25mm solid black; padding-top:.7mm; background:linear-gradient(transparent 4.7mm,black 4.7mm,black 5mm,transparent 5mm); }

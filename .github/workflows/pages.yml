@@ -58,6 +58,13 @@ jobs:
               assert 'АННОТАЦИЯ' in body and 'Книга Б.' in body and 'w:start="5"' in body
               assert '<m:f>' in body and '<wp:inline>' in body and '<wp:anchor>' not in body
               assert 'ПРИЛОЖЕНИЕ' in body and 'Times New Roman' in body
+          degree = PdfReader(sys.argv[1]+'.vkr.pdf').pages
+          assert sum(float(p.mediabox.width)>1000 for p in degree)==8
+          for i,p in enumerate(degree[-8:]):
+              text=''.join(p.extract_text().split())
+              assert abs(float(p.mediabox.width)-1190.55)<1 and len(p.images)==1
+              assert f'Лист{i+1}Листов8' in text and f'Схема{i+1}' in text, text
+          assert 'АННОТАЦИЯ' in ''.join(degree[4].extract_text().split())
           pages = PdfReader(sys.argv[1]).pages
           texts = [page.extract_text().strip() for page in pages]
           assert len(texts) > 3 and all(texts), "Unexpected empty or missing PDF pages"
@@ -85,8 +92,9 @@ jobs:
           pages = PdfReader(sys.argv[1]).pages
           texts = [page.extract_text() for page in pages]
           print([(i+1, t[:48]) for i,t in enumerate(texts)])
-          assert "АННОТАЦИЯ" in texts[4] and "ОГЛАВЛЕНИЕ" in texts[5]
-          assert "Книга Б." in " ".join(texts)
+          compact = [''.join(t.split()) for t in texts]
+          assert "АННОТАЦИЯ" in compact[4] and "ОГЛАВЛЕНИЕ" in compact[5]
+          assert "КнигаБ." in "".join(compact)
           PY
       - name: Package website
         run: |

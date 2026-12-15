@@ -366,15 +366,21 @@ try {
     const doc=makeDocument('vkr'), sample=makeDocument('lab',true);
     doc.blocks[0].blocks.push({...makeBlock('formula'),expression:'I=U/R'},makeBlock('table'),sample.blocks[1].blocks[1].blocks[1]);
     doc.blocks[3].blocks[0].text='Книга А.\\nКнига Б.';
+    doc.iu3.sheets.forEach((s,i)=>{s.caption='Схема '+(i+1);s.src=sample.blocks[1].blocks[1].blocks[1].src;});
     const pages=await makePaper(readDocument(doc));
     const summary=pages.querySelector('.summary-line').textContent;
     if(!summary.includes('1 рисунок, 1 таблица, 2 источника')) throw Error(summary);
     const bytes=buildWord(pages);
+    document.querySelector('#print-root').replaceChildren(pages);
     let s='';
     for(let i=0;i<bytes.length;i+=16000) s+=String.fromCharCode(...bytes.slice(i,i+16000));
     return btoa(s);
   })()`);
-  if(process.env.PDF_OUTPUT) await writeFile(process.env.PDF_OUTPUT+'.docx',Buffer.from(docx,'base64'));
+  if(process.env.PDF_OUTPUT) {
+    await writeFile(process.env.PDF_OUTPUT+'.docx',Buffer.from(docx,'base64'));
+    const output=await send('Page.printToPDF',{preferCSSPageSize:true,printBackground:true});
+    await writeFile(process.env.PDF_OUTPUT+'.vkr.pdf',Buffer.from(output.data,'base64'));
+  }
   await click('.sidebar [data-action=new]');
   await click('[data-template=nir7]');
   assert.equal(await query("document.querySelectorAll('.iu-sheet').length"),5);

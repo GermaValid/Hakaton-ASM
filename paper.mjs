@@ -74,9 +74,11 @@ function addTitle(page, doc) {
     page.content.append(titlePage);
     return crest.decode();
   }
-  title.append(element('p', '', profile.subtitle));
+  title.append(element('p', '', doc.iu3 ? profile.subtitle.toUpperCase() : profile.subtitle));
   if (profile.kind === 'report' && meta.course) title.append(element('p', '', 'по курсу «' + meta.course + '»'));
-  title.append(element('p', '', (profile.kind === 'report' ? 'на тему ' : 'На тему ') + '«' + (meta.title.trim() || 'Без названия') + '»'));
+  if(doc.iu3) {
+    title.append(element('p','','НА ТЕМУ:'), element('p','','«'+(meta.title.trim() || 'Без названия')+'»'));
+  } else title.append(element('p', '', (profile.kind === 'report' ? 'на тему ' : 'На тему ') + '«' + (meta.title.trim() || 'Без названия') + '»'));
   if (profile.kind === 'report' && meta.variant) title.append(element('p', '', 'Вариант № ' + meta.variant));
 
   const signatures = element('div', 'print-signatures');
@@ -278,7 +280,7 @@ async function graphicSheet(stage,doc,sheet,i,total) {
   const vkr=doc.template==='vkr';
   const stamp=element('div','sheet-stamp');
   const grid=element('table','stamp-names');
-  for (const row of [['Изм.','Лист','№ докум.','Подп.','Дата'],['Разраб.',author],['Провер.',supervisor],['Т. контр.',''],['Реценз.',''],['Н. контр.',vkr?reviewer:''],['Утверд.','']]) {
+  for (const row of [...Array.from({length:4},()=>['','','','','']),['Изм.','Лист','№ докум.','Подп.','Дата'],['Разраб.',author],['Провер.',supervisor],['Т. контр.',''],['Реценз.',''],['Н. контр.',vkr?reviewer:''],['Утверд.','']]) {
     const tr=grid.insertRow();
     if(row.length===5) {for(const cell of row) tr.insertCell().textContent=cell;}
     else {
@@ -287,8 +289,10 @@ async function graphicSheet(stage,doc,sheet,i,total) {
     }
   }
   const detail=element('div','stamp-info');
+  const scale=element('div','stamp-scale');
+  for(const name of ['Лит.','Масса','Масштаб']) scale.append(element('span','',name));
   detail.append(element('div','stamp-type',vkr?'Выпускная квалификационная работа':'Научно-исследовательская работа'),
-    element('div','stamp-caption',sheet.caption),element('div','stamp-scale','Лит.　 Масса　 Масштаб'),
+    element('div','stamp-caption',sheet.caption),scale,
     element('div','stamp-count',`Лист　${i+1}　　 Листов　${total}`),
     element('div','stamp-school','МГТУ им. Н. Э. Баумана\nГруппа '+group));
   stamp.append(grid,detail);
@@ -487,7 +491,8 @@ export async function makePaper(doc) {
 
     const prefix=1+(degree ? degree.spec.forms.length+Number(degree.annotation) : 0);
     const beforeBody=prefix+tocPages.length;
-    const endOfText=beforeBody+(chapterPages.get('@appendices') ?? chapterPages.get('@sheets') ?? (pages.length+1))-1;
+    const afterSources=degree?.source && degree.entries[degree.entries.indexOf(degree.source)+1];
+    const endOfText=beforeBody+(chapterPages.get(afterSources?.id) ?? chapterPages.get('@appendices') ?? chapterPages.get('@sheets') ?? (pages.length+1))-1;
     const front=degree ? await makeFront(stage,degree,endOfText) : [];
     const graphics=[];
     if (degree) {
