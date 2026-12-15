@@ -91,7 +91,7 @@ export function makeBlock(type, level = 1) {
     case 'code':
       return { ...block, text: '' };
     case 'figure':
-      return { ...block, caption: '', src: '' };
+      return { ...block, caption: '', src: '', a3: false };
     case 'formula':
       return { ...block, expression: '', mode: 'simple', explain: false, variables: [] };
     case 'table':
@@ -189,7 +189,11 @@ export function makeDocument(template = 'lab', demo = false) {
 
 export function titleProfile(doc) {
   const { template, meta } = doc;
-  if (template === 'manual') return { kind: 'manual', heading: 'Методические указания' };
+  if (template === 'manual') {
+    const authors = (meta.author || '').split(/[,;\r\n]+/).map(name => name.trim()).filter(Boolean);
+    return { kind: 'manual', heading: 'Методические указания', authors,
+      authorLabel: authors.length > 1 ? 'Составили' : 'Составил' };
+  }
   const language = {
     lab: 'лабораторной работе',
     hw: 'домашнему заданию',
@@ -275,7 +279,7 @@ function readBlocks(items, expectedLevel, ids) {
       case 'code':
         return { ...block, text: readText(source.text) };
       case 'figure':
-        return { ...block, caption: readText(source.caption), src: readImage(source.src) };
+        return { ...block, caption: readText(source.caption), src: readImage(source.src), a3: source.a3 === true };
       case 'formula':
         return {
           ...block,

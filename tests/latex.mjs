@@ -33,6 +33,7 @@ for (const [name, template, titleCommand] of [
     const [, content] = doc.blocks;
     const [theory, practice] = content.blocks;
     const figure = practice.blocks.find(block => block.type === 'figure');
+    figure.a3 = true;
     const formula = theory.blocks.find(block => block.type === 'formula');
     const table = practice.blocks.find(block => block.type === 'table');
     theory.blocks.unshift(
@@ -44,6 +45,10 @@ for (const [name, template, titleCommand] of [
     table.rows.push(...Array.from({ length: 95 }, (_, row) => [String(row), 'Строка значения']));
   }
 
+  if (name === 'manual') {
+    assert(buildLatex(doc).source.includes('Составил\\par'));
+    doc.meta.author += '\nОрлов В. В.';
+  }
   const { source, assets } = buildLatex(readDocument(JSON.stringify(doc)));
   assert(source.includes('\\documentclass{bmstu}'));
   assert(source.includes('\\' + titleCommand + '\n'));
@@ -51,6 +56,7 @@ for (const [name, template, titleCommand] of [
   if (name === 'manual') {
     assert(source.includes('МЕТОДИЧЕСКИЕ УКАЗАНИЯ'));
     assert(source.includes('Иванов И. И.'));
+    assert(source.includes('Составили') && source.includes('Орлов В. В.'));
     assert(!source.includes('Петров П. П.'));
   }
   const directory = join(output, name);

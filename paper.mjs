@@ -66,7 +66,10 @@ function addTitle(page, doc) {
     if (meta.course) title.append(element('p', '', 'по дисциплине «' + meta.course + '»'));
     if (meta.group) title.append(element('p', '', 'Для ' + meta.group));
     const authors = element('div', 'print-authors');
-    if (meta.author) authors.append(element('p', '', 'Авторский состав'), element('p', '', meta.author));
+    if (profile.authors.length) {
+      authors.append(element('p', '', profile.authorLabel));
+      for (const author of profile.authors) authors.append(element('p', '', author));
+    }
     titlePage.append(institution, title, authors, titleDate(meta));
     page.content.append(titlePage);
     return crest.decode();
@@ -137,9 +140,11 @@ function createFigure(block, number, images) {
     const copy = new Image(image.naturalWidth, image.naturalHeight);
     copy.src = block.src;
     copy.alt = block.caption || 'Рисунок ' + number;
-    const scaling = Math.min(1, 170 * 96 / 25.4 / image.naturalWidth, 108 * 96 / 25.4 / image.naturalHeight);
-    copy.style.width = `${image.naturalWidth * scaling}px`;
-    copy.style.height = `${image.naturalHeight * scaling}px`;
+    if (!block.a3) {
+      const scaling = Math.min(1, 170 * 96 / 25.4 / image.naturalWidth, 108 * 96 / 25.4 / image.naturalHeight);
+      copy.style.width = `${image.naturalWidth * scaling}px`;
+      copy.style.height = `${image.naturalHeight * scaling}px`;
+    }
     figure.append(copy);
   } else {
     figure.append(element('p', 'print-missing', 'Изображение не загружено'));
@@ -322,7 +327,16 @@ export async function makePaper(doc) {
         }
         if (block.type === 'text') for (const paragraph of paragraphs(block.text)) appendParagraph(paragraph);
         if (block.type === 'code' && block.text.trim()) appendCode(block.text);
-        if (block.type === 'figure' && block.src) append(createFigure(block, labels.get(block.id), images));
+        if (block.type === 'figure' && block.src) {
+          const figure = createFigure(block, labels.get(block.id), images);
+          if (block.a3) {
+            // Reuse a pending empty page, including between consecutive A3 figures.
+            if (current.content.children.length) startPage();
+            current.page.classList.add('paper-a3');
+            append(figure);
+            startPage();
+          } else append(figure);
+        }
         if (block.type === 'formula' && block.expression.trim()) append(createEquation(block, labels.get(block.id)));
         if (block.type === 'table') appendTable(block, labels.get(block.id));
       }

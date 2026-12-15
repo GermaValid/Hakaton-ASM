@@ -156,12 +156,16 @@ try {
   await evaluate("Array.from(document.querySelectorAll('#outline button')).find(e => e.textContent.includes('Результаты моделирования')).click()");
   assert(await query("document.querySelector('.kind-formula') === window.testFormula"));
   assert(await query("document.querySelector('[data-selected] input[data-field=section-title]').value.includes('Результаты моделирования')"));
+  await click('[data-field=a3]');
   await fill('[data-field=rows]', '100', 'change');
   await fill('[data-field=cell][data-row="99"][data-col="1"]', 'КОНЕЦ ТАБЛИЦЫ');
   await waitFor(() => query("document.querySelector('#save-status')?.dataset.state === 'saved'"));
   await click('[data-action=preview]');
   await waitFor(() => query("document.querySelectorAll('#preview-pane .print-table').length > 1"));
   assert.equal(await query("document.querySelector('#preview-pane .print-code').textContent"), snippet);
+  assert.equal(await query("document.querySelectorAll('#preview-pane .paper-a3').length"), 1);
+  assert(await query("document.querySelector('#preview-pane .paper-a3 img').clientWidth > 1500"));
+  assert(await query("document.querySelector('#preview-pane .paper-a3 figcaption').textContent.includes('Рисунок 1')"));
   assert.equal(await query("Array.from(document.querySelectorAll('#preview-pane .print-table')).reduce((n, table) => n + table.querySelectorAll('tbody tr').length, 0)"), 99);
   assert(await query("Array.from(document.querySelectorAll('#preview-pane .print-table')).slice(1).every(table => table.textContent.includes('Продолжение таблицы 1') && table.querySelector('thead th').textContent.length > 0)"));
   assert(await query("document.querySelector('#preview-pane').textContent.includes('КОНЕЦ ТАБЛИЦЫ')"));
@@ -211,6 +215,7 @@ try {
   await click('[data-action=open-report]');
   await waitFor(() => query("document.querySelector('[data-field=cell][data-row=\"99\"][data-col=\"1\"]')?.value === 'КОНЕЦ ТАБЛИЦЫ'"));
   assert.equal(await query("document.querySelector('[data-field=code]').value"), snippet);
+  assert(await query("document.querySelector('[data-field=a3]').checked"));
   assert.equal(await query("document.querySelector('#sidebar').inert"), true);
   await click(sidebarToggle);
   await evaluate("Array.from(document.querySelectorAll('#outline .outline-link')).find(e => e.textContent.includes('Введение')).click()");
@@ -321,6 +326,17 @@ try {
   const cover = await query("document.querySelector('#preview-pane .print-titlepage').textContent");
   for (const field of ['автономное','МЕТОДИЧЕСКИЕ УКАЗАНИЯ','Методы измерения','Смирнова А. А.','Электротехника','Для студентов 3-го курса']) assert(cover.includes(field));
   assert(!cover.includes('Подпись') && !cover.includes('бюджетное'));
+  assert.equal(await query("document.querySelector('.print-authors p').textContent"),'Составил');
+  await click('[data-action=edit]');
+  await click('[data-action=metadata]');
+  await click('[data-action=add-author]');
+  await fill('.author-row:last-child input','Иванов Б. Б.');
+  await click('[data-action=add-author]');
+  await click('.author-row:last-child [data-action=remove-author]');
+  await click('dialog [type=submit]');
+  await click('[data-action=preview]');
+  await waitFor(()=>query("document.querySelector('#preview-pane .print-authors')?.textContent.includes('Иванов Б. Б.')"));
+  assert.equal(await query("document.querySelector('#preview-pane .print-authors p').textContent"),'Составили');
   console.log('Chrome passed: start screen, template picker, file import, notebook, sidebar, local draft restore, and PDF.');
 } finally {
   socket?.close();

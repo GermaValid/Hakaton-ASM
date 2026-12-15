@@ -4,7 +4,7 @@
 Редактор https://germavalid.github.io/Hakaton-ASM/ → «Загрузить документ».
 Не придумывай измерения, источники и персональные данные. Заполни только известные поля.
 
-1. Если подключён MCP list-bmstu, вызови get_template с template: lab (лабораторная), hw (ДЗ), nir (НИР), rpz (РПЗ) или manual (методические указания). Для manual укажи в meta.author составителей, в meta.course дисциплину, в meta.group аудиторию в родительном падеже, например «студентов 3-го курса».
+1. Если подключён MCP list-bmstu, вызови get_template с template: lab (лабораторная), hw (ДЗ), nir (НИР), rpz (РПЗ) или manual (методические указания). Для manual укажи в meta.author составителей через точку с запятой, в meta.course дисциплину, в meta.group аудиторию в родительном падеже, например «студентов 3-го курса».
 Заполни возвращённый document. Передай его в render_report как {"document": ...}.
 Приложи оба файла из files или двух встроенных ресурсов. Не выдавай локальные пути за публичные ссылки.
 2. Если MCP нет, но доступны скачивание, Node.js 22+ и Chrome/Chromium, используй автономный генератор
@@ -25,7 +25,7 @@ node list-mcp.mjs render draft.json .
 Текст: {"type":"text","text":"Первый абзац.\nВторой абзац."}
 Код: {"type":"code","text":"print(42)"}
 Таблица: {"type":"table","caption":"Значения","rows":[["x","y"],["1","2"]]} (включая заголовок до 200 строк, 16 столбцов).
-Рисунок: type figure, caption и src в формате data:image/png;base64,... или JPEG. Внешние URL не поддерживаются.
+Рисунок: type figure, caption и src в формате data:image/png;base64,... или JPEG. Внешние URL не поддерживаются. Для отдельного альбомного листа А3 укажи "a3":true в блоке figure.
 Формула simple: sum(i=1,n,a_i), integral(0,1,x^2 dx), log(2,x), sign(U,вх,), sqrt(x), abs(x), a^b, a**b, (a*b)/(g*h).
 LaTeX: {"type":"formula","mode":"latex","expression":"\\frac{U}{R}"}
 Для РПЗ используй meta.rpzType coursework или thesis. Содержание и нумерация формируются автоматически.

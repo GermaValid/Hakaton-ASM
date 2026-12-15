@@ -55,8 +55,12 @@ jobs:
           assert "автономное" in texts[0] and "бюджетное" not in texts[0]
           assert "ФАКУЛЬТЕТ" in texts[0] and "КАФЕДРА" in texts[0]
           assert texts[1].splitlines()[-1].strip() == "2", "Document page number is missing"
+          wide = [i for i, p in enumerate(pages) if float(p.mediabox.width) > 1000]
+          assert len(wide) == 1 and 1 < wide[0] < len(pages)-1, wide
+          assert "Рисунок 1" in texts[wide[0]] and len(pages[wide[0]].images) == 1
           for number, (page, text) in enumerate(zip(pages, texts), start=1):
-              assert abs(float(page.mediabox.width) - 595.28) < 1 and abs(float(page.mediabox.height) - 841.89) < 1
+              expected = 1190.55 if number-1 == wide[0] else 595.28
+              assert abs(float(page.mediabox.width) - expected) < 1 and abs(float(page.mediabox.height) - 841.89) < 1
               assert "LIST_BROWSER_HEADER" not in text and "127.0.0.1" not in text
               assert f"{number}/{len(texts)}" not in text, "Browser footer was printed"
           PY
@@ -101,6 +105,17 @@ jobs:
               done
             '
           grep -Fq 'Начальное условие' .ci/fixtures/lab/report.toc
+          python3 -m pip install --quiet --disable-pip-version-check --target "$RUNNER_TEMP/tex-pdf-check" pypdf==6.5.0
+          PYTHONPATH="$RUNNER_TEMP/tex-pdf-check" python3 - <<'PY'
+          from pypdf import PdfReader
+          pages = PdfReader('.ci/fixtures/lab/report.pdf').pages
+          widths = [round(float(p.mediabox.width)) for p in pages]
+          print('LaTeX page widths', widths)
+          assert widths.count(1191) == 1 and set(widths) == {595,1191}
+          i = widths.index(1191)
+          assert 1 < i < len(pages)-1 and len(pages[i].images) == 1
+          assert abs(float(pages[i].mediabox.height) - 841.89) < 1
+          PY
 
   deploy:
     needs: [build, tex]

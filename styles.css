@@ -459,3 +459,10 @@ svg { display: block; flex-shrink: 0; }
 .dragging .workspace-bar > :not(.start-shortcut) { visibility: hidden; }
 .dragging [data-document-start][data-drop] { background: var(--blue); color: white; }
 .template-card[data-template=manual] { grid-column: 1 / -1; }
+.manual-authors { grid-column: 1 / -1; }
+.manual-authors > button { justify-self: start; }
+.author-rows { display: grid; gap: 7px; }
+.author-row { display: flex; align-items: center; gap: 6px; }
+.author-row input { min-width: 0; }
+.author-row button { color: var(--muted); background: transparent; border: 0; }
+.figure-format { margin-bottom: 14px; }

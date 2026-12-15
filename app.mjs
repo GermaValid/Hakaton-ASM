@@ -208,7 +208,9 @@ function figureBody(block) {
       <input type="file" data-field="image" aria-label="${title}" accept="image/png,image/jpeg,image/webp,image/gif">
     </label>
     ${block.src ? button('clear-image', 'Удалить изображение', 'x') : ''}
-  </div>${field('Подпись рисунка', 'caption', block.caption, 'placeholder="Например, график заряда конденсатора"')}`;
+  </div>
+  <label class="check-label figure-format"><input type="checkbox" data-field="a3"${block.a3 ? ' checked' : ''}> Отдельный лист А3, альбомный</label>
+  ${field('Подпись рисунка', 'caption', block.caption, 'placeholder="Например, график заряда конденсатора"')}`;
 }
 
 function formulaDisplay(block) {
@@ -489,8 +491,17 @@ function metadataDialog() {
   const profile = titleProfile(doc);
   const reportFields = ['course', 'number', 'variant'];
   const report = profile.kind === 'report';
+  const authorRow = (name = '') => `<div class="author-row">
+    <input name="author" aria-label="ФИО составителя" placeholder="И. О. Фамилия" value="${esc(name)}" maxlength="120">
+    ${iconButton('remove-author', 'Убрать составителя', 'x')}
+  </div>`;
+  const authors = profile.kind === 'manual' ? `<div class="field manual-authors">
+    <span class="field-label">Составители</span>
+    <div class="author-rows">${(profile.authors.length ? profile.authors : ['']).map(authorRow).join('')}</div>
+    ${button('add-author', 'Добавить составителя', 'plus')}
+  </div>` : '';
   const manualFields = {
-    title: 'Название методички', course: 'Дисциплина', author: 'Составитель или коллектив авторов',
+    title: 'Название методички', course: 'Дисциплина',
     group: 'Для кого (например, студентов 3-го курса)', faculty: 'Факультет', department: 'Кафедра',
     city: 'Город', year: 'Год'
   };
@@ -502,12 +513,29 @@ function metadataDialog() {
       <option value="thesis"${profile.kind === 'thesis' ? ' selected' : ''}>К ВКР</option>
     </select></label>` : '';
   openDialog('Титульный лист', `<div class="metadata-grid">
-    ${rpzType}
+    ${rpzType}${authors}
     ${fields.map(([name, label]) => `<label class="field meta-${name}"${name === 'reviewer' && profile.kind !== 'thesis' ? ' hidden' : ''}><span class="field-label">${name === 'supervisor' ? profile.advisor : label}</span><input name="${name}" value="${esc(doc.meta[name])}" maxlength="${name === 'title' ? 200 : 120}"></label>`).join('')}
   </div>`, `${button('close', 'Отмена', 'x')}<button class="btn btn-primary" type="submit">${icon('check')} Сохранить</button>`, data => {
+    if (profile.kind === 'manual') {
+      doc.meta.author = data.getAll('author').map(name => name.trim()).filter(Boolean).join('\n');
+      data.delete('author');
+    }
     for (const [name, value] of data) doc.meta[name] = value.trim();
     changed();
   });
+  const rows = dialog.querySelector('.author-rows');
+  if (rows) {
+    dialog.querySelector('[data-action=add-author]').onclick = () => {
+      rows.insertAdjacentHTML('beforeend', authorRow());
+      rows.lastElementChild.querySelector('input').focus();
+    };
+    rows.onclick = event => {
+      const row = event.target.closest('[data-action=remove-author]')?.closest('.author-row');
+      if (!row) return;
+      if (rows.childElementCount > 1) row.remove();
+      else row.querySelector('input').value = '';
+    };
+  }
   const select = dialog.querySelector('[name="rpzType"]');
   select?.addEventListener('change', () => {
     const selected = titleProfile({ template: doc.template, meta: { ...doc.meta, rpzType: select.value } });
@@ -898,6 +926,11 @@ editor.addEventListener('change', async event => {
   const fieldName = target.dataset.field;
   const block = locate(target.closest('[data-block]')?.dataset.block)?.block;
   if (!block) return;
+  if (fieldName === 'a3') {
+    block.a3 = target.checked;
+    changed(false);
+    return;
+  }
   if (fieldName === 'image' && target.files[0]) {
     const uploadKey = key;
     try {

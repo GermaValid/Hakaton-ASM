@@ -7,6 +7,7 @@ const line = value => escapeLatexText(String(value ?? "").trim().replace(/\s+/gu
 const preamble = String.raw`% Сборка: latexmk -pdf report.tex (требуется пакет bmstu из CTAN).
 \documentclass{bmstu}
 \usepackage{longtable}
+\newsavebox{\ListWideCaption}
 
 % Общая шапка для всех видов документов, в том числе старых версий класса.
 \renewcommand{\titlepageheader}[2]{%
@@ -77,7 +78,7 @@ function titlePage(doc) {
 ${meta.course ? String.raw`по дисциплине <<${line(meta.course)}>>\par` : ""}
 ${meta.group ? String.raw`Для ${line(meta.group)}\par` : ""}
 \vfill
-${meta.author ? String.raw`Авторский состав\par ${line(meta.author)}\par` : ""}
+${profile.authors.length ? String.raw`${profile.authorLabel}\par ${profile.authors.map(line).join("\\par ")}\par` : ""}
 \vfill
 ${date} г.
 \end{titlepage}
@@ -121,6 +122,32 @@ function figureSource(block, assets) {
   const extension = { "image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf" }[asset[1]];
   const name = `images/figure-${assets.length + 1}.${extension}`;
   assets.push({ name, data: Uint8Array.from(atob(asset[2]), char => char.charCodeAt(0)) });
+
+  if (block.a3) {
+    // Change the physical width only for this shipout. Measure the caption before scaling.
+    return String.raw`\clearpage
+\newgeometry{left=10mm,right=10mm,top=10mm,bottom=10mm,noheadfoot}
+\begingroup
+\pdfpagewidth=420mm
+\pdfpageheight=297mm
+\thispagestyle{empty}
+\noindent\makebox[\linewidth][l]{%
+\begin{minipage}{400mm}
+\centering
+\refstepcounter{figure}%
+\setbox\ListWideCaption=\vbox{\hsize=400mm\centering Рисунок~\thefigure${line(block.caption) ? ' --- ' + line(block.caption) : ''}\par}%
+\dimen0=\dimexpr 264mm-\ht\ListWideCaption-\dp\ListWideCaption\relax
+\edef\ListImageHeight{\the\dimen0}%
+\vbox to 267mm{\vfil
+\hbox to 400mm{\hfil\includegraphics[width=400mm,height=\ListImageHeight,keepaspectratio]{${name}}\hfil}%
+\vfil\vskip 3mm\box\ListWideCaption}%
+\nointerlineskip
+\vbox to 8mm{\vfil\hbox to 400mm{\hfil\small\thepage\hfil}}%
+\end{minipage}}\par
+\clearpage
+\endgroup
+\restoregeometry`;
+  }
 
   return String.raw`\begin{figure}[H]
 \centering

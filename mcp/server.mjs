@@ -18,7 +18,7 @@ const tools = [
 function guide(kind) {
   return {
     document:model.makeDocument(kind),
-    instructions:'Fill meta and nested blocks. IDs and levels are optional. First table row is a header. Use embedded PNG/JPEG data URLs. Use rpzType=thesis for ВКР. Do not invent personal details or results.',
+    instructions:'Fill meta and nested blocks. IDs and levels are optional. First table row is a header. Use embedded PNG/JPEG data URLs. Set a3=true on a figure for a dedicated landscape A3 sheet. Separate manual authors with semicolons. Use rpzType=thesis for ВКР. Do not invent personal details or results.',
     blocks:['section','text','code','figure','table','formula'].map(type=>model.makeBlock(type)),
     variables:[{symbol:'U',description:'напряжение, В'}],
     examples:formula.formulaExamples

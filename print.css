@@ -345,3 +345,35 @@
     break-before: page;
   }
 }
+
+/* A3 landscape has the same height as portrait A4. */
+@page wide-figure {
+  size: 420mm 297mm;
+  margin: 0;
+}
+.paper-page.paper-a3 { width: 400mm; height: 276.7mm; }
+.preview-pane .paper-a3 { margin: 10mm max(10mm, calc((100% - 400mm) / 2)); }
+.preview-pane .paper-a3::before { inset: -10mm; }
+.paper-a3 .paper-content { height: 267mm; }
+.paper-a3 .print-figure {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  margin: 0;
+  height: 100%;
+}
+.paper-a3 .print-figure img {
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+@media print {
+  .print-root .paper-a3 {
+    page: wide-figure;
+    width: 420mm;
+    height: 296.7mm;
+    padding: 10mm;
+  }
+  .print-root .paper-a3 .paper-page-number { inset: auto 10mm 10mm; }
+}
