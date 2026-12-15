@@ -1,3 +1,4 @@
+import {testVR} from './vr.mjs';
 import './drag.mjs';
 import { formulaExamples } from '../formula.mjs';
 import assert from 'node:assert/strict';
@@ -31,7 +32,7 @@ server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 
 const browser = spawn(chrome, [
-  '--headless', '--no-sandbox', '--disable-dev-shm-usage', '--no-first-run',
+  '--headless', '--enable-unsafe-swiftshader', '--no-sandbox', '--disable-dev-shm-usage', '--no-first-run',
   '--remote-debugging-port=0', '--user-data-dir=' + temp, 'about:blank'
 ]);
 let socket;
@@ -94,6 +95,7 @@ try {
   await click('#dialog [data-action=close]');
   await click('#start-screen [data-action=demo]');
   await waitFor(() => query("document.querySelector('#document-title')?.textContent.includes('RC-цепи')"));
+  await testVR(query,click);
   assert(await query("document.querySelector('.workspace-bar').getBoundingClientRect().height <= 44"));
   assert.equal(await query("getComputedStyle(document.documentElement).overscrollBehaviorY"), 'none');
   assert.equal(await query("document.querySelector('.document-art')"), null);

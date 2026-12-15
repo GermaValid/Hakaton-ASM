@@ -1,3 +1,4 @@
+import { launchVR, showPanel } from './vr.mjs';
 import { renderDegree, inspectDegree } from './degree.mjs';
 import { buildWord } from './word.mjs';
 import { enableDrag } from './drag.mjs';
@@ -735,7 +736,7 @@ enableDrag({
   }
 });
 
-function removeBlock(result) {
+function removeBlock(result, confirmed = false) {
   const remove = () => {
     for (const item of allBlocks([result.block])) editingText.delete(item.id);
     result.blocks.splice(result.position, 1);
@@ -745,7 +746,7 @@ function removeBlock(result) {
     }
     changed();
   };
-  if (result.block.type === 'section' && result.block.blocks.length) {
+  if (!confirmed && result.block.type === 'section' && result.block.blocks.length) {
     openDialog('Удалить сегмент?', '<p>Вложенные блоки и подсегменты тоже будут удалены.</p>',
       `${button('close', 'Отмена', 'x')}<button class="btn btn-primary" type="submit">Удалить</button>`, remove);
   } else remove();
@@ -755,6 +756,31 @@ document.addEventListener('click', async event => {
   const target = event.target.closest('[data-action]');
   const action = target?.dataset.action;
   if (!action) return;
+  if (action === 'vr' || action === 'vr-demo') {
+    if (dialog.open) dialog.close();
+    const api = {
+      get doc() { return doc; },
+      status, types, open: updateDocument, select: selectBlock, blocks: allBlocks,
+      current: () => locate(active), label: b => index.labels.get(b.id) || '',
+      canNest: () => containingSection(locate(active))?.level < 4,
+      changed: () => changed(),
+      remove: () => removeBlock(locate(active), true),
+      move: offset => moveBlock(locate(active), offset),
+      add: type => {
+        insertBlock(type === 'subsection' ? 'section' : type, insertionPosition(type));
+        document.activeElement?.blur();
+      }
+    };
+    if (action === 'vr-demo') return showPanel(api);
+    launchVR(api, error => {
+      const reason = error.name === 'NotAllowedError' || error.name === 'SecurityError'
+        ? 'Проверьте разрешение на запуск VR в браузере.'
+        : 'Откройте сайт по HTTPS в браузере шлема Meta Quest и подключите контроллеры.';
+      openDialog('VR не запустился', '<p>' + reason + '</p><p>На обычном экране можно проверить панель мышью и клавиатурой. Изменения сохраняются в текущем проекте.</p>',
+        button('close', 'Закрыть', 'x') + button('vr-demo', 'Панель на экране', 'book'));
+    });
+    return;
+  }
   if (action === 'ai') {
     openDialog('Документ с помощью ИИ', `<p>Скопируйте запрос в чат и добавьте задание, данные и требования преподавателя.</p>
       <textarea readonly rows="5" aria-label="Запрос для ИИ" id="ai-prompt">Подготовь документ по инструкции https://germavalid.github.io/Hakaton-ASM/llms.txt и приложи PDF и редактируемый .list.json. Моё задание — </textarea>

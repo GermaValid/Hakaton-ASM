@@ -482,3 +482,14 @@ svg { display: block; flex-shrink: 0; }
 .iu-sheet button { font-size:17px; }
 .iu-result { white-space:pre-line; background:var(--blue-soft); padding:13px; border-radius:10px; margin-bottom:8px; }
 #department a,.iu-status button { color:var(--blue); }
+
+dialog.vr-panel {
+  width: min(96vw, 155dvh, 1600px);
+  max-width: none;
+  padding: 0;
+  border: none;
+  background: #0a1322;
+  overflow: hidden;
+}
+.vr-panel canvas { display: block; width: 100%; cursor: pointer; }
+.vr-panel::backdrop { background: #060c19ee; }

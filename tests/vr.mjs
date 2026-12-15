@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {anchor, hit, controls} from '../xr.mjs';
+
+const m=[1,0,0,0,0,1,0,0,0,0,1,0,0,1.6,0,1];
+const plane=anchor(m);
+m[13]-=.09;
+assert.deepEqual(hit(plane,m),[800,480]);
+m[12]=2;
+assert.equal(hit(plane,m),undefined);
+m[12]=0;
+m[10]=-1;
+assert.equal(hit(plane,m),undefined);
+m[10]=0;
+m[8]=1;
+const rotated=anchor(m);
+m[13]-=.09;
+assert.deepEqual(hit(rotated,m),[800,480]);
+const history=[];
+const ui={command:x=>history.push(x),scroll:(d,left)=>history.push([d,left])};
+for (const handedness of ['left','right']) {
+  const pad={mapping:'xr-standard',axes:[0,0,0,0],buttons:[]};
+  const source={handedness,gamepad:pad},state={};
+  for(let i=3;i<=5;i++){
+    pad.buttons[i]={pressed:true};
+    controls(source,state,1,ui);
+    controls(source,state,2,ui);
+    pad.buttons[i].pressed=false;
+  }
+  pad.axes[3]=-1;
+  controls(source,state,10,ui);
+  controls(source,state,15,ui);
+}
+assert.deepEqual(history,['previous','add','center',[-1,true],'next','accept','back',[-1,false]]);
+
+export async function testVR(query,click) {
+  // Use real WebGL, with synthetic XR poses and a pair of viewports.
+  await query(`(()=>{
+    const session=window.testSession=new EventTarget();
+    const m=new DOMMatrix().toFloat32Array();
+    const controller={targetRaySpace:{},handedness:'right',gamepad:{mapping:'xr-standard',axes:[0,0,0,0],buttons:[]}};
+    const eye={transform:{inverse:{matrix:m}},projectionMatrix:m};
+    const frame={getViewerPose:()=>({transform:{matrix:m},views:[eye,eye]}),getPose:()=>({transform:{matrix:m}})};
+    Object.assign(session,{
+      inputSources:[controller],visibilityState:'visible',views:0,
+      requestReferenceSpace:async()=>new EventTarget(),updateRenderState(){},
+      requestAnimationFrame(fn){this.tick=()=>fn(100,frame)},
+      async end(){ this.dispatchEvent(new Event('end'));this.ended=true; },
+      button(i){ controller.gamepad.buttons[i]={pressed:true};this.tick();controller.gamepad.buttons[i].pressed=false;this.tick(); },
+      press(x,y){
+        m[12]=(x-800)*2.05/1600;
+        m[13]=(480-y)*2.05/1600-.09;
+        this.dispatchEvent(Object.assign(new Event('selectstart'),{frame,inputSource:controller}));
+        m[12]=m[13]=0;
+        this.tick();
+      }
+    });
+    Object.defineProperty(navigator,'xr',{configurable:true,value:{requestSession:async type=>type==='immersive-vr'?session:null}});
+    window.XRWebGLLayer=class {
+      constructor(s,gl){ this.framebuffer=null;session.gl=gl; }
+      getViewport(){session.views++;return {x:0,y:0,width:150,height:150}}
+    };
+    WebGLRenderingContext.prototype.makeXRCompatible=async()=>{};
+  })()`);
+  await click('.top-actions [data-action=vr]');
+  assert.equal(await query("typeof testSession.tick"),'function');
+  assert.equal(await query("testSession.tick();testSession.views"),2);
+  assert.equal(await query("testSession.gl.getError()"),0);
+  const title=await query("document.querySelector('#document-title').textContent");
+  for(const [x,y,button,expected] of [[94,485,5,title],[94,485,4,title+'й'],[1470,775,4,title]]){
+    await query("testSession.press(500,50)");
+    await query(`testSession.press(${x},${y});testSession.button(${button})`);
+    assert.equal(await query("document.querySelector('#document-title').textContent"),expected);
+  }
+  await query("testSession.press(1400,50)");
+  assert(await query('testSession.ended && testSession.gl.getError()===0'));
+  await query('delete navigator.xr');
+  await click('.top-actions [data-action=vr]');
+  await click('[data-action=vr-demo]');
+  assert(await query("document.querySelector('.vr-panel canvas').width===1600"));
+  await query("document.querySelector('.vr-panel').close()");
+}
