@@ -1,3 +1,4 @@
+import './drag.mjs';
 import { formulaExamples } from '../formula.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -245,6 +246,46 @@ try {
   })`);
   await waitFor(() => query("document.querySelector('#document-title').textContent === 'Импортированный отчёт'"));
   assert.equal(await query("document.querySelector('#start-screen').hidden"), true);
+  await click('.breadcrumbs [data-action=home]');
+  await click('#start-screen [data-action=demo]');
+  await send('Emulation.setDeviceMetricsOverride', {width:1280,height:900,deviceScaleFactor:1,mobile:false});
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await delay(150);
+  const targetPoint = selector => query(`(() => {
+    const node = document.querySelector(${JSON.stringify(selector)});
+    node.scrollIntoView({block:'center',behavior:'instant'});
+    const r = node.getBoundingClientRect();
+    return {x:Math.round(r.left+34),y:Math.round(r.top+r.height/2)};
+  })()`);
+  const press = point => send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...point});
+  const release = point => send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,clickCount:1,...point});
+  const del = () => send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:'Delete',code:'Delete',windowsVirtualKeyCode:46});
+  async function dragToOutline(selector,label) {
+    const from = await targetPoint(selector);
+    const to = await query(`(() => {
+      const r = [...document.querySelectorAll('.outline-link')].find(e=>e.textContent.includes(${JSON.stringify(label)})).getBoundingClientRect();
+      return {x:Math.round(r.left+40),y:Math.round(r.top+r.height/2)};
+    })()`);
+    await press(from);
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...to});
+    assert(await query("!!document.querySelector('.outline-link[data-drop=inside]')"));
+    await release(to);
+  }
+  await dragToOutline('.kind-formula .block-header','Заключение');
+  assert(await query("!!document.querySelector('#editor > section:last-of-type .kind-formula[data-selected]')"));
+  await dragToOutline('#editor > section:last-of-type > header','Введение');
+  assert(await query("!!document.querySelector('#editor > section:first-of-type section[data-level=\"2\"] .kind-formula')"));
+  await del();
+  assert(await query("document.querySelector('dialog').open"));
+  await click('dialog [data-action=close]');
+  await evaluate("document.querySelector('.formula-input').focus()");
+  await del();
+  assert(await query("!!document.querySelector('.kind-formula')"));
+  const point = await targetPoint('.kind-formula .block-header');
+  await press(point);
+  await release(point);
+  await del();
+  assert(await query("!document.querySelector('.kind-formula')"));
   console.log('Chrome passed: start screen, template picker, file import, notebook, sidebar, local draft restore, and PDF.');
 } finally {
   socket?.close();

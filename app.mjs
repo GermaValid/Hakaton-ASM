@@ -1,3 +1,4 @@
+import { enableDrag } from './drag.mjs';
 import { TEMPLATES, makeDocument, makeBlock, readDocument, documentIndex, titleProfile } from './model.mjs';
 import { parseFormula, renderFormula, formulaVariables, formulaExamples } from './formula.mjs';
 import { buildLatexArchive } from './latex.mjs';
@@ -171,11 +172,11 @@ function renderSection(block, position, length) {
   const number = index.labels.get(block.id);
   const id = esc(block.id);
   return `<section class="notebook-section" data-level="${block.level}" aria-labelledby="heading-${id}">
-    <header class="notebook-section-header" data-block="${id}" tabindex="0">
-      <span class="block-icon">${icon('section')}</span>
+    <header class="notebook-section-header" title="Перетащите раздел вместе с содержимым" data-block="${id}" tabindex="0">
+      <span class="drag-grip" aria-hidden="true"></span><span class="block-icon">${icon('section')}</span>
       <h${block.level + 1} class="section-name" id="heading-${id}" aria-label="${esc(block.title || 'Сегмент без названия')}">
         ${number ? `<span class="section-number">${esc(number)}</span>` : ''}
-        <input data-field="section-title" aria-label="Название сегмента" value="${esc(block.title)}" placeholder="Название сегмента" maxlength="160">
+        <input title="Редактировать название" data-field="section-title" aria-label="Название сегмента" value="${esc(block.title)}" placeholder="Название сегмента" maxlength="160">
       </h${block.level + 1}>
       ${controls(block, position, length)}
     </header>
@@ -277,7 +278,7 @@ function renderBlock(block, position, length) {
     : '';
   const renderBody = { text: textBody, code: codeBody, formula: formulaBody, figure: figureBody, table: tableBody }[block.type];
   return `<article class="block kind-${block.type}" data-block="${esc(block.id)}" tabindex="0" aria-label="${types[block.type]}">
-    <div class="block-header">
+    <div class="block-header" title="Перетащите блок за шапку">
       <span class="block-icon">${icon(block.type)}</span><span class="block-type">${types[block.type]}</span>
       <span class="block-number">${label ? '№ ' + label : ''}</span>${textControls}
       ${controls(block, position, length)}
@@ -676,8 +677,21 @@ function moveBlock(result, offset) {
   moved?.scrollIntoView({ block: 'nearest' });
 }
 
+enableDrag({
+  editor, outline, locate, root: () => doc.blocks,
+  moved(id) {
+    selectBlock(id);
+    changed();
+    const node = blockElement(id);
+    node.focus({ preventScroll: true });
+    node.scrollIntoView({ block: 'nearest' });
+    node.classList.add('block-enter');
+  }
+});
+
 function removeBlock(result) {
   const remove = () => {
+    for (const item of allBlocks([result.block])) editingText.delete(item.id);
     result.blocks.splice(result.position, 1);
     if (!locate(active) && active !== 'root') {
       active = result.blocks[result.position]?.id || result.blocks[result.position - 1]?.id || result.parent?.id || 'root';
@@ -816,11 +830,22 @@ insertType.addEventListener('change', () => { if (doc) renderInsertContext(); })
 for (const eventName of ['focusin', 'click']) {
   editor.addEventListener(eventName, event => {
     const node = event.target.closest('[data-block]');
-    if (node) selectBlock(node.dataset.block);
+    if (!node) return;
+    selectBlock(node.dataset.block);
+    if (eventName === 'click' && !event.target.closest('button,input,textarea,select,label,a,[role=button]')) {
+      node.focus({ preventScroll: true });
+    }
   });
 }
 
 editor.addEventListener('keydown', event => {
+  if (event.defaultPrevented) return;
+  if (event.key === 'Delete' && !event.repeat && !event.isComposing && !event.altKey &&
+      !event.ctrlKey && !event.metaKey && !event.shiftKey && event.target.matches('[data-block][data-selected]')) {
+    event.preventDefault();
+    removeBlock(locate(event.target.dataset.block));
+    return;
+  }
   if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && event.target.matches('input, textarea')) {
     const node = event.target.closest('[data-block]');
     if (!node) return;

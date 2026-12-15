@@ -414,3 +414,34 @@ svg { display: block; flex-shrink: 0; }
     .view-switch button { padding-inline: 5px; }
   }
 }
+
+.drag-grip { display: none; }
+/* The title remains editable. The rest of each header is a drag handle. */
+@media (any-pointer: fine) {
+  .drag-grip { display: block; }
+  .block-header, .notebook-section-header { cursor: grab; user-select: none; }
+  .section-name input { cursor: text; user-select: text; flex: 0 1 auto; field-sizing: content; min-width: 4ch; max-width: 100%; }
+  .section-name input:focus { flex: 1; }
+  .block-header::before, .drag-grip {
+    content: ''; width: 10px; height: 15px; flex: none;
+    background: radial-gradient(circle, currentColor 1.1px, transparent 1.3px) 0 0 / 5px 5px;
+    color: var(--muted); opacity: .55;
+  }
+}
+.dragging, .dragging * { cursor: grabbing !important; user-select: none !important; }
+.drag-source { opacity: .38; }
+.drag-hint {
+  position: fixed; z-index: 100; pointer-events: none; padding: 8px 12px;
+  max-width: min(250px, 85vw); border-radius: 10px; background: var(--blue);
+  color: white; font-size: 13px; font-weight: 600; box-shadow: var(--shadow);
+}
+.drag-hint.blocked { background: var(--shell); }
+[data-drop=inside] { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 10px; }
+.outline-link[data-drop=inside] { background: var(--blue); color: white; outline-color: white; }
+[data-drop=before], [data-drop=after] { position: relative; }
+[data-drop=before]::after, [data-drop=after]::after {
+  content: ''; position: absolute; z-index: 3; left: 0; right: 0; height: 3px;
+  background: var(--blue); pointer-events: none; border-radius: 4px;
+}
+[data-drop=before]::after { top: -7px; }
+[data-drop=after]::after { bottom: -7px; }

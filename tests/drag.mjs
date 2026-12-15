@@ -1,0 +1,22 @@
+import { planMove } from '../drag.mjs';
+import { makeDocument, readDocument } from '../model.mjs';
+import assert from 'node:assert/strict';
+
+const doc = makeDocument('lab',true);
+const [intro,main,end] = doc.blocks;
+const [theory,results] = main.blocks;
+const parameters = theory.blocks.at(-1);
+const source = {block:theory,blocks:main.blocks,position:0};
+const into = parent => ({parent,blocks:parent.blocks,position:0});
+assert.match(planMove(source,into(parameters)).error,/себя/);
+assert.match(planMove(source,into(results)).error,/четырёх/);
+assert.equal(main.blocks.length,2);
+planMove(source,into(end)).apply();
+assert.equal(end.blocks[0],theory);
+planMove({...source,blocks:end.blocks},{blocks:doc.blocks,parent:null,position:1}).apply();
+assert.equal(parameters.level,2);
+assert.equal(parameters.blocks[0].level,3);
+assert.equal(doc.blocks[1],theory);
+planMove({block:intro,blocks:doc.blocks,position:0},{blocks:doc.blocks,parent:null,position:3}).apply();
+assert.deepEqual(doc.blocks,[theory,main,intro,end]);
+assert.deepEqual(readDocument(doc),doc);
