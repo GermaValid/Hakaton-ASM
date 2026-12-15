@@ -48,6 +48,16 @@ jobs:
           import sys
           from pypdf import PdfReader
 
+          from zipfile import ZipFile
+          from xml.etree import ElementTree as ET
+          with ZipFile(sys.argv[1]+'.docx') as z:
+              assert z.testzip() is None
+              for name in z.namelist():
+                  if name.endswith(('.xml','.rels')): ET.fromstring(z.read(name))
+              body = z.read('word/document.xml').decode()
+              assert 'АННОТАЦИЯ' in body and 'Книга Б.' in body and 'w:start="5"' in body
+              assert '<m:f>' in body and '<wp:inline>' in body and '<wp:anchor>' not in body
+              assert 'ПРИЛОЖЕНИЕ' in body and 'Times New Roman' in body
           pages = PdfReader(sys.argv[1]).pages
           texts = [page.extract_text().strip() for page in pages]
           assert len(texts) > 3 and all(texts), "Unexpected empty or missing PDF pages"
@@ -63,6 +73,20 @@ jobs:
               assert abs(float(page.mediabox.width) - expected) < 1 and abs(float(page.mediabox.height) - 841.89) < 1
               assert "LIST_BROWSER_HEADER" not in text and "127.0.0.1" not in text
               assert f"{number}/{len(texts)}" not in text, "Browser footer was printed"
+          PY
+      - name: Verify the editable thesis in Writer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libreoffice-writer fonts-liberation
+          libreoffice --headless --convert-to pdf --outdir "$RUNNER_TEMP" "$RUNNER_TEMP/list-smoke.pdf.docx"
+          PYTHONPATH="$RUNNER_TEMP/list-pdf-check" python3 - "$RUNNER_TEMP/list-smoke.pdf.pdf" <<'PY'
+          import sys
+          from pypdf import PdfReader
+          pages = PdfReader(sys.argv[1]).pages
+          texts = [page.extract_text() for page in pages]
+          print([(i+1, t[:48]) for i,t in enumerate(texts)])
+          assert "АННОТАЦИЯ" in texts[4] and "ОГЛАВЛЕНИЕ" in texts[5]
+          assert "Книга Б." in " ".join(texts)
           PY
       - name: Package website
         run: |

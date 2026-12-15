@@ -313,7 +313,13 @@ export function buildLatexArchive(doc) {
     { name: "report.tex", data: encoder.encode(source) },
     { name: "README.txt", data: encoder.encode(instructions) },
     ...assets,
-  ].map(file => ({
+  ];
+  return zipFiles(files);
+}
+
+export function zipFiles(entries) {
+  const encoder = new TextEncoder();
+  const files = entries.map(file => ({
     name: encoder.encode(file.name),
     data: file.data,
     checksum: crc32(file.data),

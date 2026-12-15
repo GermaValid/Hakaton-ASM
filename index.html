@@ -66,6 +66,9 @@
             <summary class="btn btn-secondary"><span data-icon="download"></span> Экспорт <span data-icon="down"></span></summary>
             <div class="menu-panel">
               <button data-action="json"><span data-icon="file"></span><span>Проект .list.json</span></button>
+              <button data-action="docx" hidden><span data-icon="file"></span>РПЗ Word .docx</button>
+              <button data-action="body-pdf" hidden><span data-icon="print"></span>РПЗ PDF · без графики</button>
+              <button data-action="sheets-pdf" hidden><span data-icon="print"></span>Листы А3 · PDF</button>
               <button data-action="latex"><span data-icon="code"></span><span>LaTeX и рисунки .zip</span></button>
             </div>
           </details>
@@ -81,6 +84,7 @@
           </div>
           <button class="btn btn-secondary meta-button" data-action="metadata"><span data-icon="sliders"></span> Титульный лист</button>
         </div>
+        <div id="department" hidden></div>
         <div class="workspace-bar">
           <div class="view-switch" role="group" aria-label="Режим просмотра">
             <button data-action="edit" aria-pressed="true"><span data-icon="edit"></span> Редактор</button>

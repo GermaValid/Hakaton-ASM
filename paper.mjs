@@ -1,4 +1,4 @@
-import { documentIndex, titleProfile } from './model.mjs';
+import { documentIndex, titleProfile, iuProfile } from './model.mjs';
 import { renderFormula } from './formula.mjs';
 import { bmstuCrest } from './crest.mjs';
 
@@ -85,7 +85,7 @@ function addTitle(page, doc) {
     { label: profile.advisor, name: meta.supervisor },
   ];
   if (profile.kind !== 'report' && meta.consultant) roles.push({ label: 'Консультант', name: meta.consultant });
-  if (profile.kind === 'thesis' && meta.reviewer) roles.push({ label: 'Нормоконтролёр', name: meta.reviewer });
+  if (profile.kind === 'thesis' && (meta.reviewer || doc.template==='vkr')) roles.push({ label: 'Нормоконтролёр', name: meta.reviewer });
 
   function signatureField(value, caption) {
     const field = element('span', 'print-signature-field');
@@ -100,6 +100,9 @@ function addTitle(page, doc) {
     signatures.append(row);
   }
 
+  if (doc.template==='nir7') {
+    signatures.append(element('p','grade-line','Рекомендованная оценка '+(doc.iu3.grade || '________')+'     Подпись руководителя __________'));
+  }
   titlePage.append(institution, title, signatures, titleDate(meta));
   page.content.append(titlePage);
   return crest.decode();
@@ -197,9 +200,112 @@ async function collectImages(blocks, images) {
   await Promise.all(load);
 }
 
+function degreeParts(doc) {
+  const spec = iuProfile(doc.template);
+  const fields = doc.iu3;
+  const sheets = fields.sheets.filter(s => s.src);
+  const entries = doc.blocks.flatMap(b => b.role === 'body' && b.type === 'section' ? b.blocks : [b]);
+  const source = entries.find(b => b.role === 'sources');
+  let refs = 0;
+  if (source) {
+    source.blocks = source.blocks.map(b => b.type !== 'text' ? b : {...b,text:paragraphs(b.text)
+      .map(line => (++refs) + '. ' + line.replace(/^\s*(?:\[\d+\]|\d+[.)])\s+/,'')).join('\n')});
+  }
+  const appendix = entries.findIndex(b => b.role === 'appendix' || /^приложение\s/iu.test(b.title || ''));
+  const boundary = source ? entries.indexOf(source)+1 : appendix < 0 ? entries.length : appendix;
+  let figures=0, tables=0;
+  function count(blocks) {
+    for (const b of blocks) {
+      if (b.type === 'section') count(b.blocks);
+      if (b.type === 'figure' && b.src) figures++;
+      if (b.type === 'table') tables++;
+    }
+  }
+  count(entries.slice(0,boundary));
+  if (appendix >= 0) entries.splice(appendix,0,{type:'section',id:'@appendices',title:'Приложения',level:1,blocks:[]});
+  if (doc.template === 'vkr') {
+    const letter = 'АБВГДЕЖИКЛМНПРСТУФХЦШЩЭЮЯ'[entries.filter(b=>/^приложение\s/iu.test(b.title || '')).length] || 'Б';
+    entries.push({type:'section',id:'@sheets',title:'Приложение '+letter,level:1,blocks:[
+      {type:'text',text:'Перечень листов графической части'},
+      ...sheets.map((s,i)=>({type:'text',text:(i+1)+'. '+(s.caption || 'Без названия')}))
+    ]});
+  }
+  return {spec,fields,sheets,entries,refs,figures,tables,source,
+    annotation:doc.template==='vkr' || !!(fields.abstract.trim() || fields.keywords.trim())};
+}
+
+function summaryLine(parts,pages) {
+  const unit=(n,one,few,many)=>n+' '+(n%100>=11 && n%100<=14 ? many : n%10===1 ? one : n%10>=2 && n%10<=4 ? few : many);
+  return 'Расчетно-пояснительная записка: '+[
+    unit(pages,'страница','страницы','страниц'),unit(parts.figures,'рисунок','рисунка','рисунков'),
+    unit(parts.tables,'таблица','таблицы','таблиц'),unit(parts.refs,'источник','источника','источников')
+  ].join(', ')+'.';
+}
+
+async function makeFront(stage,parts,pages) {
+  const front=[];
+  for (const [i,name] of parts.spec.forms.entries()) {
+    const page=newPage(stage);
+    page.page.classList.add('form-page');
+    const src=parts.fields.forms[i];
+    if (src) {
+      const img=element('img','signed-scan');
+      img.src=src;
+      page.content.append(img);
+      await img.decode();
+    } else {
+      page.content.append(element('h2','print-section structural',name),element('p','form-note','Место для подписанного бланка'));
+    }
+    front.push(page);
+  }
+  if (parts.annotation) {
+    const page=newPage(stage);
+    page.content.append(element('h2','print-section structural','АННОТАЦИЯ'), element('p','summary-line',summaryLine(parts,pages)));
+    if (parts.fields.keywords) page.content.append(element('p','',parts.fields.keywords.toUpperCase()));
+    for (const p of paragraphs(parts.fields.abstract)) page.content.append(element('p','',p));
+    if (!fits(page.content)) throw Error('Сократите аннотацию до одной страницы.');
+    front.push(page);
+  }
+  return front;
+}
+
+async function graphicSheet(stage,doc,sheet,i,total) {
+  const page=newPage(stage);
+  page.page.classList.add('paper-a3','degree-sheet');
+  const img=element('img','sheet-image');
+  img.src=sheet.src;
+  const {author,supervisor,group,reviewer}=doc.meta;
+  const vkr=doc.template==='vkr';
+  const stamp=element('div','sheet-stamp');
+  const grid=element('table','stamp-names');
+  for (const row of [['Изм.','Лист','№ докум.','Подп.','Дата'],['Разраб.',author],['Провер.',supervisor],['Т. контр.',''],['Реценз.',''],['Н. контр.',vkr?reviewer:''],['Утверд.','']]) {
+    const tr=grid.insertRow();
+    if(row.length===5) {for(const cell of row) tr.insertCell().textContent=cell;}
+    else {
+      const label=tr.insertCell();label.colSpan=2;label.textContent=row[0];
+      tr.insertCell().textContent=row[1];tr.insertCell();tr.insertCell();
+    }
+  }
+  const detail=element('div','stamp-info');
+  detail.append(element('div','stamp-type',vkr?'Выпускная квалификационная работа':'Научно-исследовательская работа'),
+    element('div','stamp-caption',sheet.caption),element('div','stamp-scale','Лит.　 Масса　 Масштаб'),
+    element('div','stamp-count',`Лист　${i+1}　　 Листов　${total}`),
+    element('div','stamp-school','МГТУ им. Н. Э. Баумана\nГруппа '+group));
+  stamp.append(grid,detail);
+  page.content.append(img,stamp);
+  await img.decode();
+  for(const node of stamp.querySelectorAll('td,.stamp-caption,.stamp-school')){
+    let size=parseFloat(getComputedStyle(node).fontSize);
+    while(size>8 && (node.scrollHeight>node.clientHeight+1 || node.scrollWidth>node.clientWidth+1)) node.style.fontSize=--size+'px';
+  }
+  return page;
+}
+
 export async function makePaper(doc) {
+  const degree = doc.iu3 ? degreeParts(structuredClone(doc)) : null;
+  if (degree) doc = {...doc,blocks:degree.entries};
   const stage = document.createElement('div');
-  stage.className = 'pagination-stage';
+  stage.className = degree ? 'pagination-stage degree' : 'pagination-stage';
   document.body.append(stage);
   const { sections, labels } = documentIndex(doc);
   const images = new Map();
@@ -362,7 +468,7 @@ export async function makePaper(doc) {
     if (sections.length) {
       let toc = newPage(stage);
       tocPages.push(toc);
-      toc.content.append(element('h2', 'print-toc-title', 'Содержание'));
+      toc.content.append(element('h2', 'print-toc-title', degree ? 'Оглавление' : 'Содержание'));
       for (const section of sections) {
         const row = element('div', 'print-toc-row');
         row.dataset.level = section.level;
@@ -379,12 +485,23 @@ export async function makePaper(doc) {
       }
     }
 
+    const prefix=1+(degree ? degree.spec.forms.length+Number(degree.annotation) : 0);
+    const beforeBody=prefix+tocPages.length;
+    const endOfText=beforeBody+(chapterPages.get('@appendices') ?? chapterPages.get('@sheets') ?? (pages.length+1))-1;
+    const front=degree ? await makeFront(stage,degree,endOfText) : [];
+    const graphics=[];
+    if (degree) {
+      title.page.dataset.pages=endOfText;
+      title.page.dataset.sources=degree.refs;
+      for(const [i,sheet] of degree.sheets.entries()) graphics.push(await graphicSheet(stage,doc,sheet,i,degree.sheets.length));
+    }
     for (const [reference, sectionId] of pageReferences) {
-      reference.textContent = chapterPages.get(sectionId) + tocPages.length + 1;
+      reference.textContent = chapterPages.get(sectionId) + beforeBody;
     }
     const report = document.createDocumentFragment();
-    for (const [index, { page }] of [title, ...tocPages, ...pages].entries()) {
-      if (index) page.append(element('div', 'paper-page-number', String(index + 1)));
+    for (const [index, { page }] of [title, ...front, ...tocPages, ...pages, ...graphics].entries()) {
+      if (degree) page.classList.add('degree');
+      if (index && !page.matches('.form-page,.degree-sheet')) page.append(element('div', 'paper-page-number', String(index + 1)));
       report.append(page);
     }
     return report;

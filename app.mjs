@@ -1,3 +1,5 @@
+import { renderDegree, inspectDegree } from './degree.mjs';
+import { buildWord } from './word.mjs';
 import { enableDrag } from './drag.mjs';
 import { TEMPLATES, makeDocument, makeBlock, readDocument, documentIndex, titleProfile } from './model.mjs';
 import { parseFormula, renderFormula, formulaVariables, formulaExamples } from './formula.mjs';
@@ -144,6 +146,7 @@ function renderOutline() {
 
 function renderHeader() {
   const template = TEMPLATES[doc.template];
+  renderDegree(doc,$('#department'));
   const { meta } = doc;
   $('#crumb').textContent = template.short;
   $('#document-kind').textContent = template.name + (meta.number && ['lab', 'hw'].includes(doc.template) ? ' № ' + meta.number : '');
@@ -364,6 +367,8 @@ function selectBlock(id) {
 }
 
 function invalidatePaper() {
+  const check=$('#department .iu-result');
+  if(check)check.hidden=true;
   savedPaper = null;
   pendingPreview++;
 }
@@ -411,8 +416,8 @@ async function updatePreview(section) {
       if (anchor) anchor.scrollIntoView({ block: 'center' });
       else preview.scrollIntoView({ block: 'start' });
     }
-  } catch {
-    if (request === pendingPreview) preview.textContent = 'Не удалось подготовить страницы.';
+  } catch (error) {
+    if (request === pendingPreview) preview.textContent = error.message || 'Не удалось подготовить страницы.';
   } finally {
     if (request === pendingPreview) preview.removeAttribute('aria-busy');
   }
@@ -506,7 +511,10 @@ function metadataDialog() {
     city: 'Город', year: 'Год'
   };
   const fields = profile.kind === 'manual' ? Object.entries(manualFields) : Object.entries(metadataFields).filter(([name]) =>
-    report ? !['consultant', 'reviewer'].includes(name) : !reportFields.includes(name) && (name !== 'reviewer' || doc.template === 'rpz'));
+    report ? !['consultant', 'reviewer'].includes(name) : !reportFields.includes(name) && (name !== 'reviewer' || doc.template === 'rpz' || doc.template === 'vkr'));
+  if(doc.iu3) {
+    fields.splice(0,fields.length,...fields.filter(([k])=>k!=='consultant'));
+  }
   const rpzType = doc.template === 'rpz' ? `<label class="field"><span class="field-label">Вид РПЗ</span>
     <select name="rpzType">
       <option value="coursework">К курсовой работе</option>
@@ -584,12 +592,17 @@ function validateFormulas() {
   }
 }
 
-async function print() {
+async function print(part='all') {
   if (printing) return;
   printing = true;
   try {
     validateFormulas();
-    printRoot.replaceChildren(await getPaper());
+    const pages = await getPaper();
+    if (part !== 'all') {
+      pages.querySelectorAll(part==='sheets'?'.paper-page:not(.degree-sheet)':'.degree-sheet').forEach(p=>p.remove());
+      if (!pages.childElementCount) throw Error('Сначала загрузите графику в раздел А3.');
+    }
+    printRoot.replaceChildren(pages);
     const previousTitle = document.title;
     document.title = doc.meta.title.trim() || 'Отчёт';
     try {
@@ -847,6 +860,19 @@ document.addEventListener('click', async event => {
         $('#export-menu').open = false;
         download(JSON.stringify(doc, null, 2), '.list.json', 'application/json');
         break;
+      case 'body-pdf':
+      case 'sheets-pdf':
+        $('#export-menu').open = false;
+        await print(action==='body-pdf'?'body':'sheets');
+        break;
+      case 'docx': {
+        $('#export-menu').open = false;
+        validateFormulas();
+        const bytes=buildWord(await getPaper());
+        if (bytes.length>20*1024*1024) notice('DOCX превышает 20 МБ. Уменьшите изображения перед сдачей.');
+        download(bytes,'.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        break;
+      }
       case 'latex':
         $('#export-menu').open = false;
         validateFormulas();
@@ -996,6 +1022,56 @@ document.addEventListener('keydown', event => {
   }
 });
 
+const degreePanel=$('#department');
+degreePanel.addEventListener('input',event=>{
+  const target=event.target;
+  const {iuField,sheet}=target.dataset;
+  if(iuField) doc.iu3[iuField]=target.value;
+  else if(sheet!=null) doc.iu3.sheets[Number(sheet)].caption=target.value;
+  else return;
+  degreePanel.querySelector('.iu-result').hidden=true;
+  changed(false);
+});
+degreePanel.addEventListener('focusout',event=>{
+  if(view==='preview' && event.target.matches('[data-iu-field],[data-sheet]')) updatePreview();
+});
+degreePanel.addEventListener('change',async event=>{
+  const {upload,row}=event.target.dataset;
+  if(!upload || !event.target.files?.[0]) return;
+  const data=doc.iu3, sheet=data.sheets[row];
+  try {
+    const src=await imageData(event.target.files[0]);
+    if(data!==doc.iu3) return;
+    if(upload==='forms') data.forms[row]=src;
+    else sheet.src=src;
+    changed();
+  } catch(error) {notice(error.message);}
+});
+degreePanel.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-iu]');
+  if(!button) return;
+  const {iu,type,row}=button.dataset;
+  const i=Number(row), {sheets,forms}=doc.iu3;
+  if(iu==='check') {
+    const result=degreePanel.querySelector('.iu-result');
+    result.hidden=false;
+    result.textContent='Подсчёт страниц…';
+    try {validateFormulas(); result.textContent=inspectDegree(doc,await getPaper());}
+    catch(error) {result.textContent=error.message;}
+    return;
+  }
+  if(iu==='clear') {
+    if(type==='forms') forms[i]='';
+    else sheets[i].src='';
+  }
+  if(iu==='add') sheets.push({caption:'',src:''});
+  if(iu==='up'||iu==='down'){
+    const j=i+(iu==='up'?-1:1);
+    if(!sheets[j])return;
+    [sheets[i],sheets[j]]=[sheets[j],sheets[i]];
+  }
+  changed();
+});
 function start() {
   setSidebar(getPreference('sidebar') !== 'collapsed');
   if (getPreference('theme') === 'dark') changeTheme();

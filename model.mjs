@@ -23,6 +23,10 @@ export const TEMPLATES = {
     description: 'Исследовательская, расчётная и проектная части',
     icon: 'file',
   },
+  vkr: {name:'ВКР бакалавра · ИУ3', short:'ВКР бакалавра', icon:'school',
+    description:'Аннотация на стр. 5, три части РПЗ, приложения и 8 листов А3'},
+  nir7: {name:'НИР 7-го семестра · ИУ3', short:'НИР · 7 семестр', icon:'search',
+    description:'Задание, обзор, практическая часть, оценка руководителя и 5 листов А3'},
   manual: {
     name: 'Методические указания',
     short: 'Методичка',
@@ -45,6 +49,19 @@ const researchLayout = [
 ];
 
 const templateLayouts = {
+  vkr: [
+    ['Введение'],
+    ['Основная часть',
+      ['Исследовательская часть',['Анализ предметной области'],['Обзор существующих методов'],['Выбор метода и постановка задачи']],
+      ['Конструкторская часть',['Архитектура решения'],['Разработка алгоритмов и модулей'],['Реализация и интеграция']],
+      ['Технологическая часть',['Методика тестирования'],['Протокол испытаний'],['Анализ результатов']]],
+    ['Заключение'],['Список использованных источников'],['Приложение А']
+  ],
+  nir7: [
+    ['Введение'],['Основная часть',['Актуальность и постановка задачи'],['Обзор литературы'],
+      ['Практическая часть',['Методика исследования'],['Результаты и их анализ']]],
+    ['Заключение'],['Список использованных источников'],['Приложение А']
+  ],
   lab: [
     ['Основная часть', ['Теоретический раздел'], ['Практический раздел']],
     ['Заключение'],
@@ -160,11 +177,41 @@ function demoBlocks() {
   ];
 }
 
+export function iuProfile(template) {
+  if (template === 'vkr') return {min:50, count:8, forms:['Задание на ВКР · 1','Задание на ВКР · 2','Календарный план']};
+  if (template === 'nir7') return {min:20, count:5, forms:['Задание на НИР']};
+}
+
+function iuSettings(template, data = {}) {
+  const spec = iuProfile(template);
+  if (!spec) return {};
+  const sheets = Array.isArray(data?.sheets) ? data.sheets : [];
+  return {iu3:{
+    grade:readText(data?.grade), abstract:readText(data?.abstract), keywords:readText(data?.keywords),
+    forms:spec.forms.map((_,i)=>readImage(data?.forms?.[i])),
+    sheets:Array.from({length:Math.max(spec.count,sheets.length)},(_,i)=>({
+      caption:readText(sheets[i]?.caption),src:readImage(sheets[i]?.src)
+    }))
+  }};
+}
+
+function newLayout(template) {
+  const items = templateLayouts[template].map(item => layoutSection(item));
+  if (iuProfile(template)) {
+    items[1].role = 'body';
+    items[3].role = 'sources';
+    items[4].role = 'appendix';
+    items[4].blocks = [textBlock('Текст программы'), makeBlock('code')];
+  }
+  return items;
+}
+
 export function makeDocument(template = 'lab', demo = false) {
   if (!Object.hasOwn(TEMPLATES, template)) throw new Error('Выберите известный шаблон.');
   return {
     schemaVersion: 1,
     template,
+    ...iuSettings(template),
     meta: {
       title: demo && template === 'lab' ? 'Исследование переходного процесса в RC-цепи' : '',
       course: demo && template === 'lab' ? 'Электротехника' : '',
@@ -183,7 +230,7 @@ export function makeDocument(template = 'lab', demo = false) {
     },
     blocks: demo && template === 'lab'
       ? demoBlocks()
-      : templateLayouts[template].map(item => layoutSection(item)),
+      : newLayout(template),
   };
 }
 
@@ -207,7 +254,7 @@ export function titleProfile(doc) {
       advisor: 'Преподаватель',
     };
   }
-  const kind = template === 'nir' ? 'research' : meta.rpzType === 'thesis' ? 'thesis' : 'coursework';
+  const kind = template === 'vkr' ? 'thesis' : ['nir','nir7'].includes(template) ? 'research' : meta.rpzType === 'thesis' ? 'thesis' : 'coursework';
   return {
     kind,
     heading: 'Расчётно-пояснительная записка',
@@ -271,6 +318,7 @@ function readBlocks(items, expectedLevel, ids) {
         return {
           ...block,
           level,
+          ...(['body','sources','appendix'].includes(source.role) ? {role:source.role} : {}),
           title: readText(source.title, sectionDefaults[level - 1]),
           blocks: readBlocks(source.blocks ?? [], level + 1, ids),
         };
@@ -315,6 +363,7 @@ export function readDocument(input) {
   return {
     schemaVersion: 1,
     template: source.template,
+    ...iuSettings(source.template,source.iu3),
     meta: Object.fromEntries(metadataKeys.map(key => [
       key, readText(source.meta?.[key], { faculty: defaultFaculty, rpzType: 'coursework' }[key]),
     ])),

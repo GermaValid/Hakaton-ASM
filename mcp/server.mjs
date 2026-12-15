@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 const template = { type: 'string', enum: Object.keys(model.TEMPLATES) };
 const object = properties => ({type:'object', properties, required:Object.keys(properties), additionalProperties:false});
 const tools = [
-  {name:'get_template', description:'Get a blank List document, block formats and math examples. lab = laboratory, hw = homework, nir = research, rpz = coursework or thesis, manual = teaching guide (meta.author for authors, meta.group for audience after Для, meta.course for subject).', inputSchema:object({template})},
+  {name:'get_template', description:'Get a blank List document, block formats and math examples. lab = laboratory, hw = homework, nir = research, nir7 = IU3 semester 7, vkr = IU3 bachelor thesis, rpz = coursework or thesis, manual = teaching guide (meta.author for authors, meta.group for audience after Для, meta.course for subject).', inputSchema:object({template})},
   {name:'render_report', description:'Validate and create report.pdf and editable report.list.json in a fresh local folder. Attach both files to the chat. Call get_template first.', inputSchema:object({document:{
     type:'object', required:['template','blocks'], properties:{template, schemaVersion:{const:1,type:'integer'}, meta:{type:'object'}, blocks:{type:'array',items:{type:'object'}}}
   }})}
@@ -137,7 +137,7 @@ async function dispatch(method,params) {
   if (!tools.some(t=>t.name===params.name)) throw {code:-32602,message:'Unknown tool'};
   try {
     if (params.name === 'get_template') {
-      if (!template.enum.includes(args.template)) throw Error('Choose lab, hw, nir, rpz or manual');
+      if (!template.enum.includes(args.template)) throw Error('Choose lab, hw, nir, nir7, vkr, rpz or manual');
       return {content:[text(guide(args.template))]};
     }
     const files = await render(args.document,resolve(process.env.LIST_OUTPUT || join(homedir(),'List-reports')));
