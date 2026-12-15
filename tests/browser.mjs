@@ -120,6 +120,15 @@ try {
   assert.equal(await query("document.querySelectorAll('#editor .notebook-section').length"), 7);
   assert.equal(await query("document.querySelectorAll('#editor .kind-figure, #editor .kind-table').length"), 2);
   assert.equal(await query("document.querySelectorAll('#outline [style*=\"4\"]').length"), 1);
+  await click('[data-action=formula-help]');
+  assert.equal(await query("document.querySelectorAll('.formula-help:not([hidden]) button').length"), 22);
+  await evaluate("document.querySelector('.formula-input').select()");
+  await click('.formula-help button');
+  assert.equal(await query("document.querySelector('.formula-input').value"), 'sum(i=1,n,a_i)');
+  await fill('[data-field=mode]', 'latex', 'change');
+  assert(await query("document.querySelector('.formula-help').textContent.includes('frac')"));
+  await fill('[data-field=mode]', 'simple', 'change');
+  await click('[data-action=formula-help]');
   await fill('[data-field=expression]', 'sum(i=1,n,(a*b)/(g*h))');
   assert.equal(await query("document.querySelectorAll('.kind-formula math mfrac').length"), 1);
   await click('[data-action=detect-variables]');
@@ -156,6 +165,22 @@ try {
   assert.equal(await query("document.querySelectorAll('#preview-pane .print-emblem').length"), 1);
   assert.equal(await query("document.querySelector('#preview-pane .print-emblem').naturalWidth"), 255);
   assert(await query("Array.from(document.querySelectorAll('#preview-pane .paper-content')).every(page => page.scrollHeight <= page.clientHeight + 1)"));
+
+  // Start the gesture on the A4 content itself, inside the horizontal scroller.
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await evaluate("document.querySelector('.paper-page').scrollIntoView({block:'start',behavior:'instant'})");
+  await delay(350);
+  assert(await query("!!document.elementFromPoint(200,580).closest('.paper-page')"));
+  const before = await query('scrollY');
+  for (const y of [580,530,480,430,380,330,280]) {
+    await send('Input.dispatchTouchEvent', { type: y === 580 ? 'touchStart' : 'touchMove', touchPoints: [{x:200,y}] });
+    await delay(30);
+  }
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await waitFor(async () => await query('scrollY') > before + 100);
+  await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await send('Emulation.clearDeviceMetricsOverride');
 
   await evaluate('window.print = () => { window.__printed = true; }');
   await click('[data-action=pdf]');

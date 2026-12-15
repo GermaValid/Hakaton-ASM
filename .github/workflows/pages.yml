@@ -33,6 +33,12 @@ jobs:
           assert(source.includes('\\subsection{Начальное условие}'));
           assert.equal(assets.length, 1);
           JS
+      - name: Build and verify portable MCP server
+        run: |
+          node mcp/build.mjs "$RUNNER_TEMP/list-mcp.mjs"
+          printf '%s\n' '#!/bin/sh' 'exec google-chrome --no-sandbox "$@"' > "$RUNNER_TEMP/ci-chrome"
+          chmod +x "$RUNNER_TEMP/ci-chrome"
+          CHROME="$RUNNER_TEMP/ci-chrome" node tests/mcp.mjs "$RUNNER_TEMP/list-mcp.mjs"
       - name: Browser smoke check
         run: PDF_OUTPUT="$RUNNER_TEMP/list-smoke.pdf" CHROME=google-chrome node tests/browser.mjs
       - name: Check the exported PDF
@@ -56,7 +62,7 @@ jobs:
       - name: Package website
         run: |
           mkdir -p dist
-          cp index.html favicon.svg styles.css print.css ./*.mjs dist/
+          cp llms.txt "$RUNNER_TEMP/list-mcp.mjs" index.html favicon.svg styles.css print.css ./*.mjs dist/
           touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v5
         with:

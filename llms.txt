@@ -1,0 +1,31 @@
+# Лист — отчёты МГТУ им. Н. Э. Баумана
+
+По просьбе пользователя подготовь два вложения: report.pdf и редактируемый report.list.json.
+Редактор https://germavalid.github.io/Hakaton-ASM/ → «Загрузить отчёт».
+Не придумывай измерения, источники и персональные данные. Заполни только известные поля.
+
+1. Если подключён MCP list-bmstu, вызови get_template с template: lab (лабораторная), hw (ДЗ), nir (НИР) или rpz (РПЗ).
+Заполни возвращённый document. Передай его в render_report как {"document": ...}.
+Приложи оба файла из files или двух встроенных ресурсов. Не выдавай локальные пути за публичные ссылки.
+2. Если MCP нет, но доступны скачивание, Node.js 22+ и Chrome/Chromium, используй автономный генератор
+https://germavalid.github.io/Hakaton-ASM/list-mcp.mjs
+Исходники https://github.com/GermaValid/Hakaton-ASM/tree/main/mcp
+После проверки кода в разрешённой среде выполни:
+node list-mcp.mjs template lab > draft.json
+Заполни draft.json, затем выполни:
+node list-mcp.mjs render draft.json .
+Команда вернёт пути обоих файлов. Для нестандартного пути браузера задай CHROME.
+3. Если запуск кода недоступен, создай хотя бы файл report.list.json или верни чистый JSON.
+Назови ограничение и подскажи пользователю «Загрузить отчёт» → «Сохранить PDF». Не имитируй вложения.
+
+Минимальный пример документа:
+{"schemaVersion":1,"template":"lab","meta":{"title":"Закон Ома","course":"Электротехника","number":"1","author":"","group":"","supervisor":"","department":"ИУ3","city":"Москва","year":"2026"},"blocks":[{"type":"section","title":"Основная часть","blocks":[{"type":"section","title":"Теоретический раздел","blocks":[{"type":"text","text":"Сила тока определяется по закону Ома."},{"type":"formula","mode":"simple","expression":"I=U/R","explain":true,"variables":[{"symbol":"I","description":"сила тока, А"},{"symbol":"U","description":"напряжение, В"},{"symbol":"R","description":"сопротивление, Ом"}]}]}]}]}
+
+В blocks допускаются вложенные section до 4 уровней. id, level и номера можно пропустить.
+Текст: {"type":"text","text":"Первый абзац.\nВторой абзац."}
+Код: {"type":"code","text":"print(42)"}
+Таблица: {"type":"table","caption":"Значения","rows":[["x","y"],["1","2"]]} (включая заголовок до 200 строк, 16 столбцов).
+Рисунок: type figure, caption и src в формате data:image/png;base64,... или JPEG. Внешние URL не поддерживаются.
+Формула simple: sum(i=1,n,a_i), integral(0,1,x^2 dx), log(2,x), sign(U,вх,), sqrt(x), abs(x), a^b, a**b, (a*b)/(g*h).
+LaTeX: {"type":"formula","mode":"latex","expression":"\\frac{U}{R}"}
+Для РПЗ используй meta.rpzType coursework или thesis. Содержание и нумерация формируются автоматически.

@@ -1,5 +1,5 @@
 import { TEMPLATES, makeDocument, makeBlock, readDocument, documentIndex, titleProfile } from './model.mjs';
-import { parseFormula, renderFormula, formulaVariables } from './formula.mjs';
+import { parseFormula, renderFormula, formulaVariables, formulaExamples } from './formula.mjs';
 import { buildLatexArchive } from './latex.mjs';
 import { makePaper, escapeHtml as esc, paragraphs } from './paper.mjs';
 import { getPreference, setPreference, getReport, listReports, putReport, newKey } from './storage.mjs';
@@ -235,15 +235,18 @@ function variablesBody(block) {
 function formulaBody(block) {
   const label = index.labels.get(block.id);
   return `<div class="formula-edit">
-    <label class="field"><span class="field-label">Формула</span><input class="formula-input" data-field="expression" value="${esc(block.expression)}" placeholder="Например, (a*b)/(g*h)" maxlength="4000" spellcheck="false"></label>
+    <div class="field"><div class="formula-caption"><label class="field-label" for="expr-${block.id}">Формула</label>
+      <button class="plain-button" data-action="formula-help" aria-expanded="false" aria-controls="help-${block.id}">? Команды</button></div>
+      <input id="expr-${block.id}" class="formula-input" data-field="expression" value="${esc(block.expression)}" placeholder="Например, (a*b)/(g*h)" maxlength="4000" spellcheck="false"></div>
     <label class="field"><span class="field-label">Формат</span>
       <select data-field="mode"><option value="simple"${block.mode === 'simple' ? ' selected' : ''}>Обычная запись</option><option value="latex"${block.mode === 'latex' ? ' selected' : ''}>LaTeX</option></select>
     </label>
   </div>
+  <aside class="formula-help" id="help-${block.id}" hidden></aside>
   <div class="formula-preview"><span data-math>${formulaDisplay(block)}</span><span class="equation-number">${label ? '(' + label + ')' : ''}</span></div>
   <div class="formula-options">
     <label class="check-label"><input type="checkbox" data-field="explain"${block.explain ? ' checked' : ''}> Пояснения к переменным</label>
-    <button class="plain-button" data-action="formula-help">Справка по формулам</button>
+
   </div>
   ${variablesBody(block)}`;
 }
@@ -516,16 +519,14 @@ async function showDocuments() {
   `${button('import', 'Открыть файл', 'upload')}${button('new', 'Новый отчёт', 'plus')}`);
 }
 
-function formulaHelp() {
-  const commands = [
-    ['sum(i=1,n,a_i)', 'Сумма от i = 1 до n'], ['integral(0,1,x^2)', 'Интеграл от 0 до 1'],
-    ['log(2,x)', 'Логарифм x по основанию 2'], ['sign(U,вх,)', 'U с нижним индексом «вх»'],
-    ['a**b или a^b', 'Степень'], ['(a*b)/(g*h)', 'Дробь с составным числителем и знаменателем']
-  ];
-  openDialog('Запись формул', `<dl class="formula-help">${commands.map(([code, description]) =>
-    `<div><dt><code>${esc(code)}</code></dt><dd>${esc(description)}</dd></div>`).join('')}</dl>
-    <p>Пробелы вокруг знаков необязательны. Для выражений с командами <code>\\frac</code>, <code>\\sqrt</code> или <code>\\alpha</code> выберите формат LaTeX.</p>`,
-    button('close', 'Закрыть', 'check'));
+function formulaHelp(article, mode, open) {
+  const panel = article.querySelector('.formula-help');
+  article.querySelector('[data-action=formula-help]').setAttribute('aria-expanded', String(open));
+  panel.hidden = !open;
+  if (!open) return;
+  panel.innerHTML = `<p>Нажмите пример, чтобы вставить его на месте курсора.</p>
+    <dl>${formulaExamples[mode].map(([code, description]) =>
+      `<div><dt><button type="button" class="plain-button" data-action="example"><code>${esc(code)}</code></button></dt><dd>${esc(description)}</dd></div>`).join('')}</dl>`;
 }
 
 function download(data, extension, mime) {
@@ -694,6 +695,21 @@ document.addEventListener('click', async event => {
   const target = event.target.closest('[data-action]');
   const action = target?.dataset.action;
   if (!action) return;
+  if (action === 'ai') {
+    openDialog('Отчёт с помощью ИИ', `<p>Скопируйте запрос в чат и добавьте задание, данные и требования преподавателя.</p>
+      <textarea readonly rows="5" aria-label="Запрос для ИИ" id="ai-prompt">Подготовь отчёт по инструкции https://germavalid.github.io/Hakaton-ASM/llms.txt и приложи PDF и редактируемый .list.json. Моё задание — </textarea>
+      <p>Если чат не умеет создавать PDF, загрузите полученный .list.json в «Лист» и выберите «Сохранить PDF».</p>
+      <p><a href="https://github.com/GermaValid/Hakaton-ASM#list-mcp" target="_blank" rel="noopener">Подключить локальный MCP-сервер</a></p>`,
+      button('copy-ai', 'Скопировать запрос', 'file') + button('close', 'Закрыть', 'check'));
+    return;
+  }
+  if (action === 'copy-ai') {
+    const prompt = $('#ai-prompt');
+    prompt.select();
+    try { await navigator.clipboard.writeText(prompt.value); target.textContent = 'Скопировано'; }
+    catch { target.textContent = 'Скопируйте выделенный текст'; }
+    return;
+  }
   if (action === 'home') {
     event.preventDefault();
     goHome();
@@ -753,7 +769,21 @@ document.addEventListener('click', async event => {
       case 'move': if (result) moveBlock(result, Number(target.dataset.step)); break;
       case 'text-edit':
       case 'text-done': if (block) editText(block.id, action === 'text-edit'); break;
-      case 'formula-help': formulaHelp(); break;
+      case 'formula-help':
+        formulaHelp(target.closest('[data-block]'), block.mode, target.getAttribute('aria-expanded') !== 'true');
+        break;
+      case 'example': {
+        const input = target.closest('[data-block]').querySelector('.formula-input');
+        const example = target.textContent;
+        if (input.value.length + example.length - (input.selectionEnd - input.selectionStart) > input.maxLength) {
+          notice('Формула превышает 4000 символов.');
+          break;
+        }
+        input.setRangeText(example, input.selectionStart, input.selectionEnd, 'end');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+        break;
+      }
       case 'detect-variables': {
         const detected = formulaVariables(block.expression, block.mode);
         const known = new Set(block.variables.map(item => item.symbol));
@@ -851,6 +881,8 @@ editor.addEventListener('change', async event => {
   }
   if (fieldName === 'mode') {
     block.mode = target.value;
+    const article = target.closest('[data-block]');
+    if (!article.querySelector('.formula-help').hidden) formulaHelp(article, block.mode, true);
     updateFormula(block, target);
     changed(false);
   }
