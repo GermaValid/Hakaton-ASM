@@ -1,3 +1,4 @@
+import {aiPrompt,readReply} from './ai.mjs';
 import { inspect, inspectLayout } from './norm.mjs';
 import { launchVR, showPanel } from './vr.mjs';
 import { renderDegree, inspectDegree } from './degree.mjs';
@@ -419,6 +420,7 @@ async function checkNorm(undo=[]){
     return '<button data-action="norm-jump" data-n="'+i+'"><strong>'+esc(label)+'</strong><span>'+esc(item.message)+'</span></button>';
   });
   normPanel.innerHTML=`<div class="norm-head"><strong role="status">${issues.length?'Замечаний — '+issues.length:'По проверенным правилам замечаний нет'}</strong>
+    ${issues.length?button('norm-ai','Замечания для ИИ','file'):''}
     ${fixes.length?button('norm-fix','Убрать краевые пробелы ('+fixes.length+')','check'):''}
     ${undo.length?button('norm-undo','Вернуть пробелы','edit'):''}
     ${iconButton('norm-close','Закрыть проверку','x')}</div>
@@ -557,6 +559,31 @@ function openDialog(title, body, footer = '', onSubmit) {
     ${footer ? '<div class="modal-footer">' + footer + '</div>' : ''}
   </form>`;
   if (!dialog.open) dialog.showModal();
+}
+
+function openAI(kind='rpz'){
+  const options=Object.entries(TEMPLATES).map(([id,t])=>
+    '<option value="'+id+'">'+(id==='rpz'?'Курсовая работа · РПЗ':esc(t.name))+'</option>').join('');
+  openDialog('Документ с помощью ИИ',`<div class="ai-flow">
+    <label for="ai-template">1. Выберите шаблон</label>
+    <select id="ai-template">${options}</select>
+    <p>Скопируйте запрос в чат и допишите задание. Шаблон уже включён в запрос.</p>
+    <textarea readonly rows="3" aria-label="Запрос для ИИ" id="ai-prompt"></textarea>
+    ${button('copy-ai','Скопировать запрос','file')}
+    <label for="ai-reply">2. Вставьте ответ из чата</label>
+    <textarea id="ai-reply" rows="5" spellcheck="false" placeholder="JSON документа или ответ с одним блоком JSON"></textarea>
+    <p id="ai-error" role="alert"></p>
+    <p>«Лист» создаст новый черновик в этом браузере и проверит его. Исходные документы сохранятся.</p>
+    <a href="https://github.com/GermaValid/Hakaton-ASM#list-mcp" target="_blank" rel="noopener">Подключить MCP для автоматической выдачи файлов</a>
+    </div>`, '<button class="btn btn-primary" type="button" data-action="ai-open">Открыть и проверить</button>');
+  const picker=$('#ai-template');
+  picker.value=Object.hasOwn(TEMPLATES,kind)?kind:'rpz';
+  function refreshPrompt(){
+    $('#ai-prompt').value=aiPrompt(picker.value);
+    $('#dialog [data-action="copy-ai"]').textContent='Скопировать запрос';
+  }
+  picker.onchange=refreshPrompt;
+  refreshPrompt();
 }
 
 function chooseTemplate() {
@@ -855,12 +882,23 @@ document.addEventListener('click', async event => {
     });
     return;
   }
-  if (action === 'ai') {
-    openDialog('Документ с помощью ИИ', `<p>Скопируйте запрос в чат и добавьте задание, данные и требования преподавателя.</p>
-      <textarea readonly rows="5" aria-label="Запрос для ИИ" id="ai-prompt">Подготовь работу по https://germavalid.github.io/Hakaton-ASM/llms.txt. Через MCP list-bmstu вызови get_template, заполни документ, выполни check_report и исправь замечания. Если не хватает данных, спроси меня, ничего не выдумывай. При passed=true вызови render_report и приложи DOCX, PDF и .list.json. Укажи результат проверки «Листа» отдельно от TestVkr. Моё задание — </textarea>
-      <p>Если у чата нет MCP, загрузите .list.json в «Лист» и нажмите «Нормоконтроль МГТУ».</p>
-      <p><a href="https://github.com/GermaValid/Hakaton-ASM#list-mcp" target="_blank" rel="noopener">Подключить локальный MCP-сервер</a></p>`,
-      button('copy-ai', 'Скопировать запрос', 'file') + button('close', 'Закрыть', 'check'));
+  if (action === 'ai') return openAI(doc?.template);
+  if (action === 'ai-open') {
+    let next;
+    try { next=readReply($('#ai-reply').value); }
+    catch(error){ $('#ai-error').textContent=error.message; $('#ai-reply').focus(); return; }
+    dialog.close();
+    updateDocument(next);
+    await checkNorm();
+    return;
+  }
+  if(action==='norm-ai' && normResult){
+    const messages=Array.from(normPanel.querySelectorAll('.norm-list button'),b=>
+      b.querySelector('strong').textContent+' — '+b.querySelector('span').textContent);
+    openDialog('Замечания для ИИ',`<p>Скопируйте в тот же чат. Проверьте текст перед отправкой.</p>
+      <textarea id="ai-prompt" aria-label="Замечания для ИИ" rows="8" readonly></textarea>`,
+      button('copy-ai','Скопировать замечания','file')+button('ai','Вставить ответ','plus'));
+    $('#ai-prompt').value='Исправь предыдущий документ по замечаниям «Листа». Сохрани корректные данные. Если нужны факты, спроси меня. Верни полный исправленный JSON одним блоком.\n'+messages.join('\n');
     return;
   }
   if (action === 'copy-ai') {
@@ -1188,5 +1226,7 @@ degreePanel.addEventListener('click',async event=>{
 function start() {
   setSidebar(getPreference('sidebar') !== 'collapsed');
   if (getPreference('theme') === 'dark') changeTheme();
+  const params=new URLSearchParams(location.search);
+  if(params.has('ai'))openAI(params.get('ai'));
 }
 start();

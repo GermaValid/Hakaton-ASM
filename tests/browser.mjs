@@ -422,6 +422,20 @@ try {
   await waitFor(()=>query("document.querySelector('#preview-pane .grade-line')?.textContent.includes('отлично')"));
   assert.equal(await query("document.querySelectorAll('#preview-pane .form-page').length"),1);
   assert.equal(await query("document.querySelector('#preview-pane .paper-page:nth-child(3) .print-toc-title').textContent"),'Оглавление');
+  await click('.sidebar [data-action=ai]');
+  await fill('#ai-template','rpz','change');
+  assert(await query(`document.querySelector('#ai-prompt').value.includes('"rpzType":"coursework"')`));
+  await fill('#ai-reply','{"blocks":');
+  await click('[data-action=ai-open]');
+  assert(await query("document.querySelector('#ai-error').textContent.includes('JSON') && document.querySelector('#dialog').open"));
+  const course={template:'rpz',meta:{title:'RC и LC фильтры на частоте 200 кГц'},blocks:[
+    {type:'section',title:'Введение',blocks:[{type:'text',text:'Исследуем фильтры.'}]}]};
+  await fill('#ai-reply','Ваш документ\n```json\n'+JSON.stringify(course)+'\n```\nЗаполните ФИО.');
+  await click('[data-action=ai-open]');
+  await waitFor(()=>query("!!document.querySelector('[data-action=norm-ai]')"));
+  assert.equal(await query("document.querySelector('#document-title').textContent"),course.meta.title);
+  await click('[data-action=norm-ai]');
+  assert(await query("document.querySelector('#ai-prompt').value.includes('Заключение')"));
   console.log('Chrome passed: start screen, template picker, file import, notebook, sidebar, local draft restore, and PDF.');
 } finally {
   socket?.close();

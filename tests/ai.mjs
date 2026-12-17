@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {TEMPLATES} from '../model.mjs';
+import {aiPrompt,templateJSON,readReply} from '../ai.mjs';
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
+
+const guide=await readFile(new URL('../llms.txt',import.meta.url),'utf8');
+for(const kind of Object.keys(TEMPLATES)){
+  const json=templateJSON(kind);
+  assert(guide.includes('/templates/'+kind+'.txt'));
+  assert(aiPrompt(kind).includes(json));
+  const doc=readReply('Ваш ответ\n```json\n'+json+'\n```\nПроверьте реквизиты.');
+  assert.equal(doc.template,kind);
+  assert(doc.blocks[0].id);
+  if(kind==='rpz')assert.equal(doc.meta.rpzType,'coursework');
+  if(kind==='vkr')assert.equal(doc.blocks[1].role,'body');
+  if(process.argv[2]){
+    await mkdir(process.argv[2],{recursive:true});
+    await writeFile(process.argv[2]+'/'+kind+'.txt',JSON.stringify(JSON.parse(json),null,2)+'\n');
+  }
+}
+assert.throws(()=>readReply('{"blocks":'));
+assert.throws(()=>readReply('{"template":"rpz","blocks":[]}'));
+assert.throws(()=>readReply('```json\n{}\n```\n```json\n{}\n```'));

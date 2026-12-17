@@ -99,6 +99,7 @@ jobs:
       - name: Package website
         run: |
           mkdir -p dist
+          node tests/ai.mjs dist/templates
           cp llms.txt "$RUNNER_TEMP/list-mcp.mjs" index.html favicon.svg styles.css print.css ./*.mjs dist/
           touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v5

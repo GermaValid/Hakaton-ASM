@@ -526,3 +526,17 @@ dialog.vr-panel {
   .workspace-bar select#insert-type { flex: 1 1 105px; min-width: 64px; max-width: 126px; }
   .workspace-bar { gap:4px; }
 }
+
+.ai-flow { display:grid; gap:9px; font-size:13px; }
+.ai-flow label { font-weight:650; }
+.ai-flow label[for="ai-reply"] { margin-top:10px; }
+.ai-flow p { margin:0; color:var(--muted); line-height:1.45; }
+.ai-flow .btn { justify-self:start; }
+.ai-flow a { color:var(--blue); }
+.ai-flow #ai-error { color:var(--ink); border-left:3px solid #ec922a; padding-left:8px; }
+.ai-flow #ai-error:empty { display:none; }
+#ai-prompt, #ai-reply { width:100%; min-width:0; font-size:13px; line-height:1.45; }
+.modal-footer:has([data-action="copy-ai"]) { flex-wrap:wrap; }
+.sidebar-controls { flex-wrap:wrap; }
+.sidebar-controls .btn { flex:1 1 135px; }
+.ai-flow { grid-template-columns:minmax(0,1fr); }
