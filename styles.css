@@ -509,14 +509,20 @@ dialog.vr-panel {
 #editor [data-norm] { outline: 1px solid #ec922a; outline-offset: -1px; border-radius: 8px; }
 #editor [data-norm]:focus { outline: 2px solid var(--blue); }
 @media (max-width: 1050px) { .workspace-summary,.insert-context { display:none; } }
-@media (max-width: 850px) {
+@media (max-width: 640px) {
   .workspace-bar { flex-wrap:wrap; }
   .editor-toolbar { flex:1 1 100%; }
-  #insert-type { min-width:0; flex:1; }
+  select#insert-type { min-width:0; flex:1; }
   #norm-panel { scroll-margin-top:100px; }
 }
 @media (max-width: 480px) {
   [data-action="norm"] { font-size:11px; gap:3px; }
   [data-action="norm"] [data-icon] { display:none; }
   .norm-list button { flex-direction:column; gap:3px; }
+}
+@media (min-width: 641px) and (max-width: 890px) {
+  .view-switch [data-icon], [data-action="norm"] [data-icon] { display:none; }
+  .workspace-bar .view-switch button, .workspace-bar [data-action="norm"] { padding-inline:4px; font-size:11px; }
+  .workspace-bar select#insert-type { flex: 1 1 105px; min-width: 64px; max-width: 126px; }
+  .workspace-bar { gap:4px; }
 }
