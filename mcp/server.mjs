@@ -1,4 +1,4 @@
-// Prepended by build.mjs: model, formula, renderer, css.
+// Prepended by build.mjs: model, formula, norm, instructions, renderer, css.
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { existsSync } from 'node:fs';
@@ -9,16 +9,22 @@ import { pathToFileURL } from 'node:url';
 
 const template = { type: 'string', enum: Object.keys(model.TEMPLATES) };
 const object = properties => ({type:'object', properties, required:Object.keys(properties), additionalProperties:false});
+const documentSchema = {
+  type:'object', required:['template','blocks'],
+  properties:{template, schemaVersion:{const:1,type:'integer'}, meta:{type:'object'},
+    iu3:{type:'object'}, blocks:{type:'array',items:{type:'object'}}}
+};
 const tools = [
   {name:'get_template', description:'Get a blank List document, block formats and math examples. lab = laboratory, hw = homework, nir = research, nir7 = IU3 semester 7, vkr = IU3 bachelor thesis, rpz = coursework or thesis, manual = teaching guide (meta.author for authors, meta.group for audience after Для, meta.course for subject).', inputSchema:object({template})},
-  {name:'render_report', description:'Validate and create report.pdf and editable report.list.json in a fresh local folder. Attach both files to the chat. Call get_template first.', inputSchema:object({document:{
-    type:'object', required:['template','blocks'], properties:{template, schemaVersion:{const:1,type:'integer'}, meta:{type:'object'}, blocks:{type:'array',items:{type:'object'}}}
-  }})}
+  {name:'check_report', description:'Run preliminary BMSTU checks. Correct issues at the indicated paths, then check again. Ask for missing facts. This does not run TestVkr.', inputSchema:object({document:documentSchema})},
+  {name:'render_report', description:'After check_report passes, recheck and attach report.docx, report.pdf and report.list.json. Only use allowDraft for an explicitly requested draft.', inputSchema:{
+    ...object({document:documentSchema,allowDraft:{type:'boolean',default:false}}), required:['document']
+  }}
 ];
 function guide(kind) {
   return {
     document:model.makeDocument(kind),
-    instructions:'Fill meta and nested blocks. IDs and levels are optional. First table row is a header. Use embedded PNG/JPEG data URLs. Set a3=true on a figure for a dedicated landscape A3 sheet. Separate manual authors with semicolons. Use rpzType=thesis for ВКР. Do not invent personal details or results.',
+    instructions,
     blocks:['section','text','code','figure','table','formula'].map(type=>model.makeBlock(type)),
     variables:[{symbol:'U',description:'напряжение, В'}],
     examples:formula.formulaExamples
@@ -52,7 +58,7 @@ function chromePath() {
 }
 
 // Chromium DevTools pipe. No listening socket, no web service, no document uploads.
-async function printPdf(doc) {
+async function compile(doc,exportFiles,allowDraft) {
   const profile = await mkdtemp(join(tmpdir(),'list-chrome-'));
   const child = spawn(chromePath(),['--headless','--disable-background-networking','--no-first-run',
     '--disable-dev-shm-usage','--remote-debugging-pipe','--user-data-dir='+profile,'about:blank'],
@@ -93,15 +99,26 @@ async function printPdf(doc) {
       const root = document.createElement('div');
       root.className='print-root';
       document.body.append(root);
-      root.append(await paper.makePaper(${JSON.stringify(doc)}));
+      const doc=${JSON.stringify(doc)};
+      const pages=await paper.makePaper(structuredClone(doc));
+      const bytes=word.buildWord(pages);
+      const layout={issues:[]};
+      norm.inspectLayout(doc,pages,bytes.length,layout);
+      root.append(pages);
       await document.fonts.ready;
-      return root.childElementCount;
+      let binary='';
+      if(${exportFiles} && (${allowDraft} || !layout.issues.length)){
+        for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+      }
+      return {layout,docx:btoa(binary)};
     })()`;
     const result = await call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true},sessionId);
     if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || 'Rendering failed');
     if (!result.result.value) throw Error('Empty report');
+    const {layout,docx}=result.result.value;
+    if(!docx)return {layout};
     const pdf = await call('Page.printToPDF',{preferCSSPageSize:true,printBackground:true,displayHeaderFooter:false},sessionId);
-    return Buffer.from(pdf.data,'base64');
+    return {layout,pdf:Buffer.from(pdf.data,'base64'),docx:Buffer.from(docx,'base64')};
   } finally {
     clearTimeout(timer);
     if (child.pid && child.exitCode === null && !child.signalCode) {
@@ -113,22 +130,47 @@ async function printPdf(doc) {
   }
 }
 
-async function render(input,dir) {
+function diagnose(doc){
+  const paths=new Map();
+  function visit(blocks,prefix){
+    blocks.forEach((b,i)=>{
+      const path=prefix+'['+i+']';
+      paths.set(b.id,path);
+      if(b.type==='section') visit(b.blocks,path+'.blocks');
+    });
+  }
+  visit(doc.blocks,'blocks');
+  const targets={meta:'meta',front:'iu3',sheets:'iu3.sheets',editor:'blocks'};
+  return norm.inspect(doc).issues.map(issue=>({...issue,path:paths.get(issue.id)||targets[issue.target]}));
+}
+
+async function render(input,dir,allowDraft=false) {
   const doc = normalize(input);
-  const pdf = await printPdf(doc);
+  const issues=diagnose(doc);
+  const review={checker:'Лист · предварительная проверка МГТУ',testVkrRun:false,
+    passed:false,layoutChecked:false,issues,files:[]};
+  // Give actionable feedback before spending time in Chromium on an incomplete draft.
+  if(issues.length && !allowDraft)return review;
+  const {layout,pdf,docx}=await compile(doc,!!dir,allowDraft);
+  issues.push(...layout.issues);
+  review.layoutChecked=true;
+  review.summary=layout.summary;
+  review.passed=!issues.length;
+  if(!dir || (!review.passed&&!allowDraft))return review;
   await mkdir(dir,{recursive:true});
   const folder = await mkdtemp(join(dir,'report-'));
-  const files = [join(folder,'report.pdf'),join(folder,'report.list.json')];
+  const files = [join(folder,'report.pdf'),join(folder,'report.list.json'),join(folder,'report.docx')];
   await writeFile(files[0],pdf);
   await writeFile(files[1],JSON.stringify(doc,null,2));
-  return files;
+  await writeFile(files[2],docx);
+  return {...review,files,draft:!review.passed};
 }
 const text = value => ({type:'text',text:JSON.stringify(value)});
 async function dispatch(method,params) {
   if (method === 'initialize') {
     const versions = ['2025-11-25','2025-06-18','2025-03-26','2024-11-05'];
     return {protocolVersion:versions.includes(params.protocolVersion)?params.protocolVersion:versions[0],
-      capabilities:{tools:{}},serverInfo:{name:'list-bmstu',version:'1.0.0'}};
+      capabilities:{tools:{}},instructions,serverInfo:{name:'list-bmstu',version:'1.1.0'}};
   }
   if (method === 'ping') return {};
   if (method === 'tools/list') return {tools};
@@ -140,13 +182,16 @@ async function dispatch(method,params) {
       if (!template.enum.includes(args.template)) throw Error('Choose lab, hw, nir, nir7, vkr, rpz or manual');
       return {content:[text(guide(args.template))]};
     }
-    const files = await render(args.document,resolve(process.env.LIST_OUTPUT || join(homedir(),'List-reports')));
-    const content = [text({files})];
+    const exporting=params.name==='render_report';
+    const dir=exporting?resolve(process.env.LIST_OUTPUT || join(homedir(),'List-reports')):null;
+    const review=await render(args.document,dir,exporting && args.allowDraft===true);
+    const {files}=review;
+    const content = [text(review)];
     if (process.env.LIST_EMBED === '1') {
       for (const [i,file] of files.entries()) {
         const bytes = await readFile(file);
         content.push({type:'resource',resource:{uri:pathToFileURL(file).href,
-          mimeType:i?'application/json':'application/pdf',blob:bytes.toString('base64')}});
+          mimeType:['application/pdf','application/json','application/vnd.openxmlformats-officedocument.wordprocessingml.document'][i],blob:bytes.toString('base64')}});
       }
     }
     return {content};
@@ -154,8 +199,11 @@ async function dispatch(method,params) {
     return {isError:true,content:[{type:'text',text:error.message}]};
   }
 }
-if (process.argv[2]==='render') {
-  console.log(JSON.stringify(await render(JSON.parse(await readFile(process.argv[3],'utf8')),resolve(process.argv[4]||'.'))));
+if (['check','render'].includes(process.argv[2])) {
+  const dir=process.argv[2]==='render'?resolve(process.argv[4]||'.'):null;
+  const result=await render(JSON.parse(await readFile(process.argv[3],'utf8')),dir);
+  console.log(JSON.stringify(result));
+  if(!result.passed)process.exitCode=2;
 } else if (process.argv[2]==='template') {
   console.log(JSON.stringify(guide(process.argv[3]).document,null,2));
 } else {

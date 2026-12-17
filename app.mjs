@@ -857,8 +857,8 @@ document.addEventListener('click', async event => {
   }
   if (action === 'ai') {
     openDialog('Документ с помощью ИИ', `<p>Скопируйте запрос в чат и добавьте задание, данные и требования преподавателя.</p>
-      <textarea readonly rows="5" aria-label="Запрос для ИИ" id="ai-prompt">Подготовь документ по инструкции https://germavalid.github.io/Hakaton-ASM/llms.txt и приложи PDF и редактируемый .list.json. Моё задание — </textarea>
-      <p>Если чат не умеет создавать PDF, загрузите полученный .list.json в «Лист» и выберите «Сохранить PDF».</p>
+      <textarea readonly rows="5" aria-label="Запрос для ИИ" id="ai-prompt">Подготовь работу по https://germavalid.github.io/Hakaton-ASM/llms.txt. Через MCP list-bmstu вызови get_template, заполни документ, выполни check_report и исправь замечания. Если не хватает данных, спроси меня, ничего не выдумывай. При passed=true вызови render_report и приложи DOCX, PDF и .list.json. Укажи результат проверки «Листа» отдельно от TestVkr. Моё задание — </textarea>
+      <p>Если у чата нет MCP, загрузите .list.json в «Лист» и нажмите «Нормоконтроль МГТУ».</p>
       <p><a href="https://github.com/GermaValid/Hakaton-ASM#list-mcp" target="_blank" rel="noopener">Подключить локальный MCP-сервер</a></p>`,
       button('copy-ai', 'Скопировать запрос', 'file') + button('close', 'Закрыть', 'check'));
     return;
