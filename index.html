@@ -68,7 +68,7 @@
             <summary class="btn btn-secondary"><span data-icon="download"></span> Экспорт <span data-icon="down"></span></summary>
             <div class="menu-panel">
               <button data-action="json"><span data-icon="file"></span><span>Проект .list.json</span></button>
-              <button data-action="docx" hidden><span data-icon="file"></span>РПЗ Word .docx</button>
+              <button data-action="docx" hidden><span data-icon="file"></span>Word .docx</button>
               <button data-action="body-pdf" hidden><span data-icon="print"></span>РПЗ PDF · без графики</button>
               <button data-action="sheets-pdf" hidden><span data-icon="print"></span>Листы А3 · PDF</button>
               <button data-action="latex"><span data-icon="code"></span><span>LaTeX и рисунки .zip</span></button>
@@ -92,15 +92,17 @@
             <button data-action="edit" aria-pressed="true"><span data-icon="edit"></span> Редактор</button>
             <button data-action="preview" aria-pressed="false"><span data-icon="eye"></span> Предпросмотр</button>
           </div>
-          <div class="editor-toolbar" id="editor-toolbar" role="group" aria-label="Вставка блока">
+          <div class="editor-toolbar" id="editor-toolbar" role="group" aria-label="Инструменты редактора">
             <button type="button" class="btn btn-primary btn-icon" data-action="insert" title="Вставить блок" aria-label="Вставить блок"><span data-icon="plus"></span></button>
             <select id="insert-type" aria-label="Тип нового блока" aria-describedby="insert-context"></select>
+            <button type="button" class="btn btn-secondary" data-action="norm" aria-controls="norm-panel" aria-expanded="false" title="Проверить документ по требованиям МГТУ"><span data-icon="check"></span>Нормоконтроль МГТУ<small></small></button>
             <span id="insert-context" class="insert-context"></span>
           </div>
           <span class="start-shortcut" data-document-start>↑ В начало документа</span>
           <span class="workspace-summary" id="workspace-summary"></span>
         </div>
         <div class="workspace-panel" id="editor-view">
+          <section id="norm-panel" aria-label="Нормоконтроль МГТУ" hidden></section>
           <button type="button" class="document-start" data-action="prepend-section" data-document-start>
             <span data-icon="plus"></span><span>Раздел в начале</span>
           </button>

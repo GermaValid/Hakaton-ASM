@@ -349,6 +349,7 @@ export async function makePaper(doc) {
           node.remove();
         } else {
           const end = split || remaining.length;
+          if(first)node.dataset.fullParagraph=text;
           node.textContent = remaining.slice(0, end).trimEnd();
           remaining = remaining.slice(end).trimStart();
           first = false;

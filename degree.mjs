@@ -3,8 +3,9 @@ import { escapeHtml as esc } from './paper.mjs';
 
 export function renderDegree(doc, panel) {
   const d=doc.iu3;
+  document.querySelector('[data-action="docx"]').hidden=false;
   panel.hidden=!d;
-  for (const action of ['docx','body-pdf','sheets-pdf','latex']) {
+  for (const action of ['body-pdf','sheets-pdf','latex']) {
     document.querySelector('[data-action="'+action+'"]').hidden=action==='latex'?!!d:!d;
   }
   if (!d) { panel.replaceChildren(); return; }

@@ -289,11 +289,12 @@
   table-layout: fixed;
   border-collapse: collapse;
   color: inherit;
-  font: normal 12pt / 1.35 "Times New Roman", "Liberation Serif", serif;
+  font: normal 12pt / 1 "Times New Roman", "Liberation Serif", serif;
 }
 
 .print-table th,
 .print-table td {
+  height: 8mm;
   border: 1px solid #000;
   padding: 1.5mm 1.7mm;
   text-align: left;
@@ -338,7 +339,7 @@
   }
 
   .print-root .paper-page-number {
-    inset: auto 10mm 20mm 30mm;
+    inset: auto 10mm 12.5mm 30mm;
   }
 
   .print-root .paper-page + .paper-page {
@@ -379,7 +380,7 @@
 }
 
 .degree .print-section, .degree .print-toc-title { font-size: 15pt; margin-bottom: 8mm; hyphens: none; }
-.degree .print-section:not([data-level="1"]):not(.structural) { text-align: justify; text-indent: 12.5mm; }
+.print-section:not([data-level="1"]):not(.structural) { text-align: justify; text-indent: 12.5mm; }
 .degree .print-code { font-family: "Courier New", monospace; }
 .degree .print-paragraph { hyphens: auto; }
 .grade-line { padding-top: 7mm; font-size: 12pt; }

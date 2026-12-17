@@ -24,7 +24,7 @@ function para(body,o={}) {
 const p=(text,o={})=>para(run(text,o),o);
 const center=(text,o={})=>p(text,{align:'center',spacing:240,...o});
 const section=(start=0)=>`<w:sectPr>${start?'<w:footerReference w:type="default" r:id="rId2"/>':''}
-  <w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="567" w:bottom="1134" w:left="1701" w:header="567" w:footer="567" w:gutter="0"/>
+  <w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="567" w:bottom="1134" w:left="1701" w:header="709" w:footer="709" w:gutter="0"/>
   ${start?'<w:pgNumType w:start="'+start+'"/>':''}</w:sectPr>`;
 
 function math(node) {
@@ -44,7 +44,7 @@ function table(rows,widths,borders=false){
   const grid=widths.map(width=>`<w:gridCol w:w="${width}"/>`).join('');
   const lines=borders?'<w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(k=>`<w:${k} w:val="single" w:sz="4"/>`).join('')+'</w:tblBorders>':'';
   return `<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/>${lines}<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${grid}</w:tblGrid>`+
-    rows.map((row,i)=>'<w:tr>'+(borders&&!i?'<w:trPr><w:tblHeader/></w:trPr>':'')+row.map((body,j)=>
+    rows.map((row,i)=>'<w:tr>'+(borders?'<w:trPr><w:trHeight w:val="454" w:hRule="atLeast"/>'+(i?'':'<w:tblHeader/>')+'</w:trPr>':'')+row.map((body,j)=>
       `<w:tc><w:tcPr><w:tcW w:w="${widths[j]}" w:type="dxa"/></w:tcPr>${body}</w:tc>`).join('')+'</w:tr>').join('')+'</w:tbl>';
 }
 
@@ -80,7 +80,8 @@ export function buildWord(paper) {
   body+=center(title('h1'),{size:34,bold:true,before:1300});
   for(const node of all(cover,'.print-title p'))body+=center(node.textContent,{bold:true,before:180});
   body+=center('',{before:960,size:2});
-  body+=table(all(cover,'.print-signature').map(row=>Array.from(row.children,(cell,i)=>{
+  for(const author of all(cover,'.print-authors p'))body+=center(author.textContent,{before:100});
+  if(cover.querySelector('.print-signature'))body+=table(all(cover,'.print-signature').map(row=>Array.from(row.children,(cell,i)=>{
     const value=cell.querySelector('.print-signature-value');
     return value?center(value.textContent||'____________',{size:23,before:200})+center(cell.lastChild.textContent,{size:18}):p(cell.textContent,{align:'left',size:22,before:200,spacing:240});
   })),[2800,1600,2400,2838]);
@@ -96,13 +97,15 @@ export function buildWord(paper) {
   let first=true,toc=false;
   for(const page of pages){
     for(const node of page.querySelector('.paper-content').children){
-      const value=node.textContent;
+      // Preserve source text when the browser wraps a long paragraph across pages.
+      if(node.matches('.print-paragraph-continuation'))continue;
+      const value=node.dataset.fullParagraph??node.textContent;
       if(toc && !node.matches('.print-toc-row')){
         body+=para('<w:r><w:fldChar w:fldCharType="end"/></w:r>',{spacing:20});
         toc=false;
       }
       if(node.matches('.print-toc-title')){
-        body+=center('ОГЛАВЛЕНИЕ',{br:!first,bold:true,size:32,after:360});
+        body+=center(value.toUpperCase(),{br:!first,bold:true,size:32,after:360});
       }else if(node.matches('.print-toc-row')){
         const field=toc?'':'<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> TOC \\o "1-4" \\u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>';
         toc=true;
@@ -124,7 +127,7 @@ export function buildWord(paper) {
           {align:'left',tabs:'<w:tabs><w:tab w:val="center" w:pos="4819"/><w:tab w:val="right" w:pos="9600"/></w:tabs>'});
         for(const row of all(node,'.print-variables p'))body+=p(row.textContent);
       }else if(node.matches('pre'))body+=p(value,{size:22,code:true,spacing:240,align:'left'});
-      else body+=p(value,{first:node.matches('.print-paragraph-continuation')?0:709});
+      else body+=p(value,{first:709});
       first=false;
     }
   }

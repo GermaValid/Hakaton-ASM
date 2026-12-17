@@ -1,3 +1,4 @@
+import { inspect, inspectLayout } from './norm.mjs';
 import { launchVR, showPanel } from './vr.mjs';
 import { renderDegree, inspectDegree } from './degree.mjs';
 import { buildWord } from './word.mjs';
@@ -367,7 +368,78 @@ function selectBlock(id) {
   renderSelection();
 }
 
+const normPanel=$('#norm-panel'), normButton=$('[data-action="norm"]');
+let normRun=0, normResult, undoSpacing=[];
+function clearNorm(){
+  normRun++;
+  normResult=null;
+  undoSpacing=[];
+  normPanel.hidden=true;
+  normPanel.replaceChildren();
+  normButton.setAttribute('aria-expanded','false');
+  normButton.querySelector('small').textContent='';
+  for(const node of appShell.querySelectorAll('[data-norm]'))node.removeAttribute('data-norm');
+}
+
+async function checkNorm(undo=[]){
+  clearNorm();
+  undoSpacing=undo;
+  const run=normRun;
+  normButton.setAttribute('aria-expanded','true');
+  normPanel.hidden=false;
+  normPanel.textContent='Проверяем структуру и собираем DOCX…';
+  normPanel.scrollIntoView({block:'nearest'});
+  const result=inspect(doc);
+  try{
+    validateFormulas();
+    const paper=await getPaper();
+    if(run!==normRun)return;
+    inspectLayout(doc,paper,buildWord(paper).length,result);
+  }catch(error){
+    result.issues.push({target:'editor',message:'Не удалось проверить итоговую вёрстку. '+error.message});
+  }
+  if(run!==normRun)return;
+  normResult=result;
+  const {issues,sections,fixes}=result;
+  const marked=new Set();
+  for(const issue of issues){
+    let id=issue.id;
+    while(id&&!marked.has(id)){
+      marked.add(id);
+      blockElement(id)?.setAttribute('data-norm','');
+      id=sections.get(id)?.id;
+    }
+  }
+  for(const link of outline.querySelectorAll('.outline-link'))if(marked.has(link.dataset.id))link.setAttribute('data-norm','');
+  normButton.querySelector('small').textContent=String(issues.length);
+  const links=issues.map((item,i)=>{
+    const b=item.id&&locate(item.id)?.block;
+    const label=b ? (b.title || [sections.get(b.id)?.title,types[b.type],index.labels.get(b.id)].filter(Boolean).join(' · ')) :
+      ({meta:'Титульный лист',front:'Бланки',sheets:'Листы А3'}[item.target]||'Документ');
+    return '<button data-action="norm-jump" data-n="'+i+'"><strong>'+esc(label)+'</strong><span>'+esc(item.message)+'</span></button>';
+  });
+  normPanel.innerHTML=`<div class="norm-head"><strong role="status">${issues.length?'Замечаний — '+issues.length:'По проверенным правилам замечаний нет'}</strong>
+    ${fixes.length?button('norm-fix','Убрать краевые пробелы ('+fixes.length+')','check'):''}
+    ${undo.length?button('norm-undo','Вернуть пробелы','edit'):''}
+    ${iconButton('norm-close','Закрыть проверку','x')}</div>
+    <p>${esc(result.summary||'')} · DOCX автоматически использует поля 30/10/20/20 мм, отступ 1,25 см и строки таблиц от 8 мм.</p>
+    <div class="norm-list">${links.join('')}</div>
+    <p>Предварительная проверка. Страницы в Word могут отличаться. Обновите оглавление и проверьте готовый файл в TestVkr.</p>`;
+  normPanel.scrollIntoView({block:'start'});
+}
+
+function jumpNorm(item){
+  if(item.target==='meta')return metadataDialog();
+  const part=item.target==='front'||item.target==='sheets'?degreePanel.querySelector('[data-part="'+item.target+'"]'):null;
+  if(part)part.open=true;
+  if(item.id)selectBlock(item.id);
+  const node=part||item.id&&blockElement(item.id)||editor;
+  (part?.querySelector('summary')||node).focus({preventScroll:true});
+  node.scrollIntoView({block:'center'});
+}
+
 function invalidatePaper() {
+  if(!normPanel.hidden || normResult)clearNorm();
   const check=$('#department .iu-result');
   if(check)check.hidden=true;
   savedPaper = null;
@@ -468,7 +540,9 @@ function editText(id, edit) {
   if (edit) editingText.add(id);
   else editingText.delete(id);
   const { block, position, blocks } = locate(id);
+  const marked=blockElement(id).hasAttribute('data-norm');
   blockElement(id).outerHTML = renderBlock(block, position, blocks.length);
+  if(marked)blockElement(id).setAttribute('data-norm','');
   renderSelection();
   const item = blockElement(id);
   if (edit) item.querySelector('textarea')?.focus();
@@ -806,6 +880,19 @@ document.addEventListener('click', async event => {
   const block = result?.block;
   try {
     switch (action) {
+      case 'norm': await checkNorm(); break;
+      case 'norm-close': clearNorm(); break;
+      case 'norm-jump': if(normResult)jumpNorm(normResult.issues[Number(target.dataset.n)]); break;
+      case 'norm-undo':
+      case 'norm-fix': {
+        const fix=action==='norm-fix';
+        const edits=fix?normResult?.fixes:undoSpacing;
+        if(!edits?.length)break;
+        for(const edit of edits)edit.block[edit.key]=fix?edit.value:edit.old;
+        changed();
+        await checkNorm(fix?edits:[]);
+        break;
+      }
       case 'new': chooseTemplate(); break;
       case 'documents': await showDocuments(); break;
       case 'metadata': metadataDialog(); break;

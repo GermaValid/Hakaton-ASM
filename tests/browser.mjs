@@ -1,3 +1,4 @@
+import './norm.mjs';
 import {testVR} from './vr.mjs';
 import './drag.mjs';
 import { formulaExamples } from '../formula.mjs';
@@ -96,6 +97,36 @@ try {
   await click('#start-screen [data-action=demo]');
   await waitFor(() => query("document.querySelector('#document-title')?.textContent.includes('RC-цепи')"));
   await testVR(query,click);
+  assert(await query("!document.querySelector('[data-action=docx]').hidden"));
+  const caption='.kind-figure [data-field=caption]';
+  const original=await query("document.querySelector('.kind-figure [data-field=caption]').value");
+  await fill(caption,'  '+original);
+  await click('[data-action=norm]');
+  await waitFor(()=>query("!!document.querySelector('[data-action=norm-fix]')"));
+  assert(await query("!!document.querySelector('.kind-figure[data-norm]') && !!document.querySelector('#outline [data-norm]')"));
+  await query("Array.from(document.querySelectorAll('.norm-list button')).find(b=>b.textContent.includes('Лишние пробелы')).click()");
+  assert(await query("!!document.querySelector('.kind-figure[data-selected]')"));
+  await click('[data-action=norm-fix]');
+  await waitFor(()=>query("!!document.querySelector('[data-action=norm-undo]')"));
+  assert.equal(await query("document.querySelector('.kind-figure [data-field=caption]').value"),original);
+  await click('[data-action=norm-undo]');
+  assert.equal(await query("document.querySelector('.kind-figure [data-field=caption]').value"),'  '+original);
+  await fill(caption,original);
+  assert(await query("document.querySelector('#norm-panel').hidden && !document.querySelector('[data-norm]')"));
+  await evaluate("window.scrollTo(0,0)");
+  await evaluate(`(async()=>{
+    const {makeDocument,TEMPLATES}=await import('./model.mjs');
+    const {makePaper}=await import('./paper.mjs');
+    const {buildWord}=await import('./word.mjs');
+    for(const id of Object.keys(TEMPLATES)){
+      const sample=makeDocument(id,id==='lab');
+      sample.meta.author='Иванов И. И.';
+      const bytes=buildWord(await makePaper(sample));
+      const data=new TextDecoder().decode(bytes);
+      if(!data.includes('Иванов И. И.') || !data.includes('w:footer="709"'))throw Error(id);
+      if(id==='lab'&&!data.includes('w:trHeight w:val="454" w:hRule="atLeast"'))throw Error('Row height');
+    }
+  })()`);
   assert(await query("document.querySelector('.workspace-bar').getBoundingClientRect().height <= 44"));
   assert.equal(await query("getComputedStyle(document.documentElement).overscrollBehaviorY"), 'none');
   assert.equal(await query("document.querySelector('.document-art')"), null);
