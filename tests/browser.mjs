@@ -201,8 +201,14 @@ try {
   assert(await query("document.documentElement.scrollWidth <= innerWidth"));
   await click('.workspace .theme-button');
   assert.equal(await query("document.documentElement.dataset.theme"),'dark');
-  assert(await query("getComputedStyle(document.querySelector('.table-editor th')).backgroundColor === 'rgb(42, 52, 84)'"));
+  const tableColors = () => query(`new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const cell = document.querySelector('.table-editor th');
+    const input = getComputedStyle(cell.querySelector('input'));
+    resolve([getComputedStyle(cell).backgroundColor, input.backgroundColor, input.color]);
+  })))`);
+  assert.deepEqual(await tableColors(), ['rgb(42, 52, 84)', 'rgba(0, 0, 0, 0)', 'rgb(233, 233, 240)']);
   await click('.workspace .theme-button');
+  assert.deepEqual(await tableColors(), ['rgb(237, 242, 255)', 'rgba(0, 0, 0, 0)', 'rgb(26, 26, 31)']);
   for (const width of [320,390,680,820,1280]) {
     await send('Emulation.setDeviceMetricsOverride', {width,height:844,deviceScaleFactor:1,mobile:false});
     await click('#export-menu summary');
