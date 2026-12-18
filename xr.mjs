@@ -106,6 +106,8 @@ function renderer(gl) {
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
       gl.enableVertexAttribArray(pos);
       gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D,texture);
       if (canvas) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
       if(ui.looking) return;
       gl.uniform3fv(center,p.center);
@@ -146,7 +148,7 @@ export async function immerse(createUI, fail) {
     if (gl.makeXRCompatible) await gl.makeXRCompatible();
     const space=await session.requestReferenceSpace('local');
     if (ended) return;
-    const layer=new XRWebGLLayer(session,gl);
+    const layer=new XRWebGLLayer(session,gl,{depth:true,ignoreDepthValues:true});
     session.updateRenderState({baseLayer:layer});
     gpu=renderer(gl);
     ui=createUI(exit);

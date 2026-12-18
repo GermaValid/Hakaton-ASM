@@ -1,4 +1,5 @@
-// One static triangle batch for both eyes. Coordinates in metres, Y up.
+// Shared geometry for both eyes. Coordinates in metres, Y up.
+const columns=112, rows=64, domeVertices=columns*rows*6, flakes=740;
 export function taiga() {
   let seed=739;
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
@@ -33,15 +34,14 @@ export function taiga() {
   }
   // Project the lake onto the horizontal plane for stereo parallax. Beyond
   // the shoreline the mesh curves up to a dome. UVs follow the original rays.
-  motion=-1;
   function landscape(u,v){
     const az=tau*(u-.5),el=PI*(.5-v);
     const radius=1/Math.max(1/58,-sin(el)/1.55);
     return [radius*cos(el)*sin(az),1.55+radius*sin(el),-radius*cos(el)*cos(az),u,v,0,-1];
   }
-  for(let i=0;i<112;i++)for(let j=0;j<64;j++){
-    const a=landscape(i/112,j/64),b=landscape((i+1)/112,j/64);
-    const c=landscape(i/112,(j+1)/64),d=landscape((i+1)/112,(j+1)/64);
+  for(let i=0;i<columns;i++)for(let j=0;j<rows;j++){
+    const a=landscape(i/columns,j/rows),b=landscape((i+1)/columns,j/rows);
+    const c=landscape(i/columns,(j+1)/rows),d=landscape((i+1)/columns,(j+1)/rows);
     data.push(...a,...b,...c,...c,...b,...d);
   }
   // Body, shoulder hump, muzzle, round ears, haunches and paws.
@@ -72,7 +72,7 @@ export function taiga() {
   bear(-8.2,-8.6,1,2);
   bear(-10.2,-8.25,.62,3);
   motion=5;
-  for(let i=0;i<740;i++){
+  for(let i=0;i<flakes;i++){
     const x=rand()*32-16,y=rand()*13,z=rand()*32-16,r=.011+rand()*.018;
     data.push(x-r,y-r,z,-1,-1,0,5,x+3*r,y-r,z,3,-1,0,5,x-r,y+3*r,z,-1,3,0,5);
   }
@@ -118,12 +118,28 @@ export function winterScene(gl) {
         color+=vec3(.11,.065,.028)*smoothstep(1.05,1.42,p.y/size);
       }
       gl_Position=projection*view*vec4(p+origin,1.);
+      // Background has its own pass and cannot be clipped by the headset's far plane.
+      if(motion<0.)gl_Position.z=0.;
     }`);
   shader(gl.FRAGMENT_SHADER,`
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
     precision mediump float;
+    #endif
     varying vec3 color;
     varying vec3 surface;
     uniform sampler2D panorama;
+    // Keep a visible winter horizon during decoding or if a driver returns black.
+    vec3 horizon(vec2 uv){
+      float x=uv.x*180.;
+      float peak=.47+.018*sin(uv.x*65.)+.009*cos(uv.x*108.);
+      float trees=.5-.031*(1.-abs(fract(x)*2.-1.))*(.73+.26*cos(floor(x)*23.));
+      vec3 sky=mix(vec3(.13,.36,.68),vec3(.99,.88,.79),smoothstep(.15,.49,uv.y));
+      vec3 land=mix(sky,vec3(.68,.77,.87),step(peak,uv.y));
+      land=mix(land,vec3(.14,.28,.37),step(trees,uv.y));
+      return mix(land,mix(vec3(.38,.57,.72),vec3(.87,.93,1.),smoothstep(.5,.8,uv.y)),step(.5,uv.y));
+    }
     float shadow(vec2 p,float scale){
       return 1.-smoothstep(.1,1.35,length(p*vec2(.73,1.58)/scale));
     }
@@ -141,6 +157,7 @@ export function winterScene(gl) {
         rgb=texture2D(panorama,uv).rgb;
         if(edge<.021)rgb=mix(rgb,texture2D(panorama,vec2(1.-uv.x,uv.y)).rgb,
           .5*(1.-smoothstep(0.,.021,edge)));
+        if(max(rgb.r,max(rgb.g,rgb.b))<.007)rgb=horizon(uv);
         rgb=mix(vec3(.05,.24,.5),rgb,smoothstep(0.,.16,uv.y));
         rgb=mix(rgb,vec3(.79,.84,.95),smoothstep(.87,1.,uv.y));
         vec2 a=surface.xy+vec2(8.2,8.6),b=surface.xy+vec2(10.2,8.25);
@@ -152,9 +169,34 @@ export function winterScene(gl) {
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   const texture=gl.createTexture();
-  const image=new Image();
-  image.src=new URL('./winter.webp',import.meta.url).href;
-  let uploaded=false;
+  // A non-empty texture is required even for the procedural fallback in WebGL 1.
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+  let pixels, disposed=false;
+  async function decode(){
+    const urls=new Set([new URL('./winter.webp',import.meta.url).href,new URL('./winter.webp',document.baseURI).href]);
+    for(const url of urls){
+      try{
+        const image=new Image();
+        image.src=url;
+        await image.decode();
+        if(disposed)return;
+        // Avoid the external-image upload path on mobile GPUs. Read once, outside XR drawing.
+        const canvas=document.createElement('canvas');
+        canvas.width=2048;
+        canvas.height=1024;
+        const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+        ctx.drawImage(image,0,0,canvas.width,canvas.height);
+        const data=ctx.getImageData(0,0,canvas.width,canvas.height);
+        pixels=data;
+        return;
+      }catch(error){console.warn('Лист VR: не удалось загрузить панораму',error);}
+    }
+  }
+  decode();
   const mesh=taiga(), count=mesh.length/7;
   const buffer=gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -164,19 +206,14 @@ export function winterScene(gl) {
   const projection=location('projection'),view=location('view'),origin=location('origin'),time=location('time');
   return {
     draw(proj,inverse,base,seconds){
-      if (!image.naturalWidth) return;
       gl.useProgram(program);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D,texture);
-      if (!uploaded) {
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-        for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
-        gl.uniform1i(location('panorama'),1);
-        uploaded=true;
-      }
       gl.activeTexture(gl.TEXTURE0);
-      gl.enable(gl.DEPTH_TEST);
+      gl.bindTexture(gl.TEXTURE_2D,texture);
+      if(pixels){
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,pixels.width,pixels.height,0,
+          gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pixels.data.buffer));
+        pixels=null;
+      }
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
       fields.forEach((field,i)=>{
         gl.enableVertexAttribArray(field);
@@ -186,17 +223,20 @@ export function winterScene(gl) {
       gl.uniformMatrix4fv(view,false,inverse);
       gl.uniform3fv(origin,base);
       gl.uniform1f(time,seconds);
-      const flakes=740*3;
-      gl.drawArrays(gl.TRIANGLES,0,count-flakes);
+      // The sky and lake must never compete with the notebook or use stale XR depth.
+      gl.disable(gl.DEPTH_TEST);
+      gl.drawArrays(gl.TRIANGLES,0,domeVertices);
+      gl.enable(gl.DEPTH_TEST);
+      gl.drawArrays(gl.TRIANGLES,domeVertices,count-flakes*3-domeVertices);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
-      gl.drawArrays(gl.TRIANGLES,count-flakes,flakes);
+      gl.drawArrays(gl.TRIANGLES,count-flakes*3,flakes*3);
       gl.depthMask(true);
       gl.disable(gl.BLEND);
       fields.forEach(field=>gl.disableVertexAttribArray(field));
       gl.disable(gl.DEPTH_TEST);
     },
-    dispose(){gl.deleteTexture(texture);gl.deleteProgram(program);gl.deleteBuffer(buffer);}
+    dispose(){disposed=true; pixels=null;gl.deleteTexture(texture);gl.deleteProgram(program);gl.deleteBuffer(buffer);}
   };
 }

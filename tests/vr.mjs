@@ -38,8 +38,13 @@ export async function testVR(query,click) {
     const session=window.testSession=new EventTarget();
     const m=new DOMMatrix().toFloat32Array();
     const controller={targetRaySpace:{},handedness:'right',gamepad:{mapping:'xr-standard',axes:[0,0,0,0],buttons:[]}};
-    const eye={transform:{inverse:{matrix:m}},projectionMatrix:m};
-    const frame={getViewerPose:()=>({transform:{matrix:m},views:[eye,eye]}),getPose:()=>({transform:{matrix:m}})};
+    // A short far plane intentionally clips a conventional 58 m sky dome.
+    const views=[0,1].map(i=>({
+      x:i*150,
+      transform:{inverse:{matrix:new DOMMatrix().translate(i?-.032:.032,0,0).toFloat32Array()}},
+      projectionMatrix:new Float32Array([.95,0,0,0, 0,.95,0,0, 0,0,-1.01,-1, 0,0,-.201,0])
+    }));
+    const frame={getViewerPose:()=>({transform:{matrix:m},views}),getPose:()=>({transform:{matrix:m}})};
     Object.assign(session,{
       inputSources:[controller],visibilityState:'visible',views:0,
       requestReferenceSpace:async()=>new EventTarget(),updateRenderState(){},
@@ -57,7 +62,7 @@ export async function testVR(query,click) {
     Object.defineProperty(navigator,'xr',{configurable:true,value:{requestSession:async type=>type==='immersive-vr'?session:null}});
     window.XRWebGLLayer=class {
       constructor(s,gl){ this.framebuffer=null;session.gl=gl; }
-      getViewport(){session.views++;return {x:0,y:0,width:150,height:150}}
+      getViewport(eye){session.views++;return {x:eye.x,y:0,width:150,height:150}}
     };
     WebGLRenderingContext.prototype.makeXRCompatible=async()=>{};
   })()`);
@@ -73,8 +78,39 @@ export async function testVR(query,click) {
   }
   await query("testSession.press(910,50)");
   assert.equal(await query("localStorage.getItem('list:winter')"),'on');
-  await query("(async()=>{const image=new Image();image.src='./winter.webp';await image.decode()})()");
-  await query("testSession.press(1180,50);testSession.tick();testSession.button(5)");
+  const eyes = await query(`(async()=>{
+    testSession.press(1180,50);
+    const gl=testSession.gl;
+    const pixels=new Uint8Array(150*150*4);
+    function measure(x){
+      gl.readPixels(x,0,150,150,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      const colors=new Set();
+      let lit=0, panel=0;
+      for(let i=0;i<pixels.length;i+=4){
+        const [r,g,b]=pixels.subarray(i,i+3);
+        if(b>75 && g>50)lit++;
+        if(r===10 && g===19 && b===34)panel++;
+        colors.add(r*65536+g*256+b);
+      }
+      return {lit,colors:colors.size,panel};
+    }
+    let frames;
+    for(let i=0;i<60;i++){
+      await new Promise(resolve=>setTimeout(resolve,35));
+      testSession.tick();
+      frames=[measure(0),measure(150)];
+      if(frames.every(f=>f.colors>3000))break;
+    }
+    testSession.button(5);
+    return {frames,restored:[measure(0),measure(150)]};
+  })()`);
+  for(const eye of eyes.frames){
+    assert(eye.lit>18000 && eye.colors>3000,'Missing panorama '+JSON.stringify(eyes));
+  }
+  for(const eye of eyes.restored){
+    assert(eye.panel>100 && eye.lit>9000,'Missing notebook or background '+JSON.stringify(eyes));
+  }
+  console.log('Winter XR pixels',JSON.stringify(eyes));
   assert(await query("!testSession.ended && testSession.gl.getError()===0"));
   await query("testSession.press(670,700);testSession.press(430,230);testSession.button(5);testSession.button(5)");
   assert.equal(await query("document.querySelector('#document-title').textContent"),title);
