@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1b1b22">
+  <meta name="theme-color" content="#1a1a1f">
   <meta name="description" content="Лист — блочный редактор учебных отчётов с экспортом в PDF и LaTeX.">
   <title>Лист — редактор учебных отчётов</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -20,19 +20,44 @@
       </div>
     </header>
     <main class="start-main">
-      <h1 id="start-title" tabindex="-1">Редактор отчётов и методичек</h1>
-      <p>Выберите шаблон или откройте сохранённый проект.</p>
-      <div class="start-actions">
-        <button type="button" class="btn btn-primary" data-action="new"><span data-icon="plus"></span> Создать документ</button>
-        <button type="button" class="btn btn-secondary" data-action="import"><span data-icon="upload"></span> Загрузить документ</button>
-      </div>
+      <section class="list-hero" aria-labelledby="start-title">
+        <div>
+          <h1 id="start-title" tabindex="-1">Редактор отчётов<br>и методичек</h1>
+          <p>Выберите шаблон МГТУ, добавьте расчёты и рисунки. «Лист» соберёт содержание и оформит документ для PDF и Word.</p>
+          <div class="start-actions">
+            <button type="button" class="btn btn-primary" data-action="new"><span data-icon="plus"></span> Создать документ</button>
+            <button type="button" class="btn btn-secondary" data-action="import"><span data-icon="upload"></span> Загрузить проект</button>
+          </div>
+        </div>
+        <svg class="report-art" viewBox="0 0 440 328" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="cover" x2="1" y2="1"><stop stop-color="#6eacff"/><stop offset=".6" stop-color="#2a63f6"/><stop offset="1" stop-color="#1033b9"/></linearGradient>
+            <linearGradient id="sheet" x2=".8" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#d5e0ff"/></linearGradient>
+          </defs>
+          <g transform="rotate(15 222 164)">
+            <rect x="139" y="39" width="216" height="270" rx="20" fill="#122989"/>
+            <rect x="139" y="32" width="216" height="270" rx="20" fill="url(#cover)"/>
+          </g>
+          <g transform="rotate(-10 210 163)">
+            <rect x="93" y="29" width="218" height="273" rx="18" fill="#93a6d9"/>
+            <rect x="93" y="22" width="218" height="273" rx="18" fill="url(#sheet)"/>
+            <path d="M121 61h91M121 79h56" stroke="#1a1a1f" stroke-width="9" stroke-linecap="round"/>
+            <path d="M121 231h156M121 246h136M121 261h88" stroke="#a9badd" stroke-width="6" stroke-linecap="round"/>
+            <rect x="118" y="107" width="168" height="101" rx="10" fill="#cbdcff"/>
+            <path d="M118 140h168m-168 34h168m-126-67v101m42-101v101m42-101v101" stroke="#eff4ff" stroke-width="2"/>
+            <path d="M129 183q21 0 32-19t28-4 36-9 49-26" stroke="#2a63f6" stroke-width="6" stroke-linecap="round"/>
+            <circle cx="274" cy="125" r="7" fill="#2a63f6" stroke="white" stroke-width="3"/>
+          </g>
+          <g transform="rotate(8 330 210)"><rect x="276" y="166" width="102" height="90" rx="24" fill="#193eba"/><rect x="276" y="160" width="102" height="90" rx="24" fill="url(#cover)"/><path d="m306 205 14 14 28-30" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>
+        </svg>
+      </section>
       <div class="start-links">
-        <button type="button" class="plain-button" data-action="vr">Открыть в VR</button>
-        <button type="button" class="plain-button" data-action="demo">Открыть пример</button>
-        <button type="button" class="plain-button" data-action="documents">Локальные черновики</button>
-        <button type="button" class="plain-button" data-action="ai">Работа с ИИ</button>
+        <button type="button" data-action="documents"><span data-icon="folder"></span>Мои черновики</button>
+        <button type="button" data-action="ai"><span data-icon="code"></span>Работа с ИИ</button>
+        <button type="button" data-action="demo"><span data-icon="flask"></span>Открыть пример</button>
+        <button type="button" data-action="vr"><span data-icon="eye"></span>Открыть в VR</button>
       </div>
-      <p class="start-note">Импорт .list.json. Черновики хранятся в этом профиле браузера.</p>
+      <p class="start-note">Черновики хранятся в этом браузере. Для переноса на другое устройство сохраните проект в формате .list.json.</p>
       <noscript>Для работы редактора нужно включить JavaScript.</noscript>
     </main>
     <main id="authors" hidden>

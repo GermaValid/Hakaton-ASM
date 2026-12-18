@@ -88,6 +88,11 @@ try {
   await waitFor(() => query("document.readyState === 'complete' && document.querySelector('#start-screen [data-icon=plus] svg') !== null"));
   assert.equal(await query("document.querySelector('.app-shell').hidden"), true);
   assert.equal(await query("document.querySelector('#editor').textContent"), '');
+  for (const width of [360, 768, 1440]) {
+    await send('Emulation.setDeviceMetricsOverride', {width,height:800,deviceScaleFactor:1,mobile:false});
+    assert(await query("document.documentElement.scrollWidth <= innerWidth && document.querySelectorAll('.start-links button').length===4"));
+  }
+  await send('Emulation.clearDeviceMetricsOverride');
   await click('#authors-link');
   await waitFor(()=>query("document.querySelector('#authors')?.hidden===false"));
   assert.equal(await query("document.querySelectorAll('#authors article').length"),5);

@@ -1,20 +1,20 @@
 /* Notebook interface */
 :root {
   color-scheme: light;
-  --ink: #23232a;
+  --ink: #1a1a1f;
   --muted: #60636f;
-  --blue: #2a5be7;
-  --blue-dark: #204ac5;
+  --blue: #2a63f6;
+  --blue-dark: #1d52da;
   --blue-soft: #edf2ff;
-  --shell: #1b1b22;
+  --shell: #1a1a1f;
   --shell-active: #32394d;
-  --canvas: #f1f1f4;
+  --canvas: #f6f6f6;
   --surface: #ffffff;
   --surface-soft: #f6f6f8;
   --border: #e3e3ea;
   --shadow: 0 5px 25px #2020380e;
   --sidebar-width: 252px;
-  --radius-card: 22px;
+  --radius-card: 20px;
   --radius-control: 13px;
   --ease-ui: cubic-bezier(.22, 1, .36, 1);
   --ui-fast: 185ms;
@@ -392,15 +392,6 @@ svg { display: block; flex-shrink: 0; }
   .start-header .brand { padding: 0; gap: 8px; font-size: 16px; }
   .start-header .brand-mark { width: 30px; height: 30px; flex-basis: 30px; border-radius: 8px; }
   .start-header .brand-mark svg { width: 17px; height: 17px; }
-  .start-main { max-width: 680px; margin-inline: auto; padding: clamp(42px, 12vh, 118px) 24px 40px; }
-  .start-main h1 { margin: 0; font-size: clamp(24px, 5vw, 32px); line-height: 1.2; letter-spacing: -.025em; }
-  .start-main p { color: var(--muted); margin: 9px 0 0; }
-  .start-actions, .start-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .start-actions { margin-top: 22px; }
-  .start-actions .btn { justify-content: center; }
-  .start-links { gap: 14px; margin-top: 15px; }
-  .start-links .plain-button { color: var(--blue); padding: 3px 0; }
-  .start-main .start-note { font-size: 12px; }
   @media (max-width: 640px) {
     .top-actions { width: auto; flex: 1 1 auto; justify-content: flex-end; }
     .save-status { width: auto; font-size: 10px; margin: 0 2px; }
@@ -557,7 +548,7 @@ dialog.vr-panel {
 #authors strong {color:var(--blue);font-size:15px}
 #authors p {color:var(--muted);font-size:15px;line-height:1.6;margin:8px 0 0}
 #authors p a {display:inline-block;margin-top:12px}
-#back-top {position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));right:22px;border:0;border-radius:50%;width:46px;height:46px;display:grid;place-items:center;color:white;background:#2a5be7;box-shadow:0 4px 18px #172b7040;z-index:12;transition:transform .18s}
+#back-top {position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));right:22px;border:0;border-radius:50%;width:46px;height:46px;display:grid;place-items:center;color:white;background:#2a63f6;box-shadow:0 4px 18px #172b7040;z-index:12;transition:transform .18s}
 #back-top:hover {transform:translateY(-3px)}
 #back-top svg {width:24px;height:24px}
 .ai-tabs {display:flex;gap:4px;padding:4px;background:var(--surface-soft);border-radius:12px;margin-bottom:16px}
@@ -572,4 +563,62 @@ dialog.vr-panel {
   #authors article,#authors article:nth-of-type(odd){align-items:flex-start;flex-direction:column;gap:16px;padding:26px 0}
   .portrait {width:132px}
   #back-top {right:14px}
+}
+
+/* The host can supply its own fonts without changing the report's print styles. */
+@media screen {
+  .start-header, .start-main { width:100%; max-width:1320px; margin:auto; padding-inline:20px }
+  .start-header { min-height:104px; background:transparent; border:0 }
+  .start-header .brand {color:var(--ink);font-size:22px;gap:12px}
+  .start-header .brand-mark {width:44px;height:44px;flex-basis:44px;border-radius:50%;background:#2a63f6;color:white}
+  .start-header .brand-mark svg {width:23px;height:23px}
+  .start-header .btn-secondary,.start-links button {background:var(--surface);color:var(--ink);border:0}
+  .start-header .btn-secondary {min-height:44px;min-width:44px;border-radius:999px;font-size:16px}
+  .start-header #authors-link {padding-inline:22px}
+  .start-header .btn-secondary:hover,.start-links button:hover {background:var(--blue-soft);color:var(--blue)}
+  .start-main {padding-bottom:44px}
+  .list-hero {display:grid;grid-template-columns:1.55fr 1fr;align-items:center;gap:16px;background:radial-gradient(48% 95% at 78% 53%,#2a63f628,transparent 76%),#1a1a1f;color:#fcfcfc;border-radius:34px;padding:clamp(28px,4vw,48px)}
+  .list-hero h1,#authors h1 {font-family:var(--list-display,'Arial Black','Segoe UI',sans-serif);font-weight:800;letter-spacing:-.025em;line-height:1.12}
+  .list-hero h1 {font-size:clamp(32px,3.55vw,51px);margin:0;text-wrap:balance}
+  .list-hero p {color:#c1c2cd;font-size:clamp(16px,1.42vw,18px);line-height:1.55;max-width:510px;margin:22px 0 0}
+  .report-art {width:100%;max-width:445px;justify-self:center;filter:drop-shadow(0 16px 18px #0003)}
+  .start-actions {display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+  .start-actions .btn {padding:14px 22px;min-height:54px;border-radius:999px;font-size:16px;font-weight:600;gap:10px}
+  .start-actions .btn-primary {color:#fff;background:#2a63f6}
+  .start-actions .btn-primary:hover {background:#1d52da}
+  .start-actions .btn-secondary {background:#ffffff12;border:1px solid #ffffff3b;color:white}
+  .start-actions .btn-secondary:hover {background:#ffffff24}
+  .start-actions span,.start-links span {display:grid;place-items:center}
+  .start-links {display:grid;grid-template-columns:repeat(4,1fr);margin:22px 0;gap:14px}
+  .start-links button {display:flex;align-items:center;text-align:left;gap:14px;font-weight:600;font-size:17px;border-radius:20px;padding:22px 18px;transition:background .2s,color .2s}
+  .start-links span {width:44px;height:44px;flex:none;border-radius:50%;background:var(--blue-soft);color:var(--blue)}
+  .start-links svg {width:22px;height:22px}
+  .start-note {font-size:14px;color:var(--muted);margin:0 4px}
+  .workspace-bar,.notebook-block {border-radius:16px}
+  .workspace-bar {padding:6px 9px}
+  .workspace-bar .btn,.topbar .btn,.view-switch button {border-radius:999px}
+  .workspace-bar .btn-icon {min-width:32px;min-height:32px}
+  .template-card {border-radius:20px}
+  @media(max-width:1023px){
+    .start-header {min-height:82px}
+    .start-links {grid-template-columns:repeat(2,1fr)}
+    .list-hero {grid-template-columns:1.4fr 1fr}
+    .start-actions .btn {font-size:14px;min-height:46px;padding:12px 16px}
+  }
+  @media(max-width:760px){
+    .start-header,.start-main {padding-inline:16px}
+    .start-header {min-height:76px;padding-block:10px}
+    .start-header .brand {font-size:18px;gap:8px}
+    .start-header .btn-secondary {min-width:40px;min-height:40px;font-size:14px}
+    .start-header #authors-link {padding-inline:15px}
+    .list-hero {grid-template-columns:minmax(0,1fr);padding:24px;border-radius:26px;gap:8px}
+    .report-art {grid-row:1;width:min(48vw,190px)}
+    .list-hero h1 {font-size:clamp(22px,6.6vw,33px);overflow-wrap:anywhere}
+    .list-hero p {font-size:15px;margin-top:14px}
+    .start-actions {margin-top:20px;gap:9px}
+    .start-actions .btn {flex:1 1 190px}
+    .start-links {gap:10px;margin:14px 0}
+    .start-links button {padding:15px;align-items:flex-start;flex-direction:column;gap:10px;font-size:15px}
+    .start-note {font-size:13px}
+  }
 }
