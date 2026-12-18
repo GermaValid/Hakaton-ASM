@@ -99,6 +99,7 @@ function updateDocument(next, nextKey = newKey(), preferredBlock) {
 }
 
 function goHome() {
+  $('#export-menu').open = false;
   view = 'edit';
   invalidatePaper();
   appShell.hidden = true;
@@ -252,7 +253,7 @@ function formulaBody(block) {
     </label>
   </div>
   <aside class="formula-help" id="help-${block.id}" hidden></aside>
-  <div class="formula-preview"><span data-math>${formulaDisplay(block)}</span><span class="equation-number">${label ? '(' + label + ')' : ''}</span></div>
+  <div class="formula-preview"><span data-math tabindex="0" aria-label="Предпросмотр формулы">${formulaDisplay(block)}</span><span class="equation-number">${label ? '(' + label + ')' : ''}</span></div>
   <div class="formula-options">
     <label class="check-label"><input type="checkbox" data-field="explain"${block.explain ? ' checked' : ''}> Пояснения к переменным</label>
 
@@ -707,11 +708,12 @@ function metadataDialog() {
 }
 
 async function showDocuments() {
-  const reports = await listReports().catch(() => []);
-  openDialog('Локальные черновики', reports.length ? `<div class="shelf-list">${reports.map(record =>
+  const {reports,available} = await listReports();
+  const warning = available ? '' : '<p role="alert">Хранилище браузера недоступно. Видны только изменения этой вкладки. Скачайте проект через «Экспорт» до её закрытия.</p>';
+  openDialog('Мои черновики', warning + (reports.length ? `<div class="shelf-list">${reports.map(record =>
     `<button class="shelf-item" type="button" data-action="open-report" data-id="${esc(record.key)}">
       <span class="template-icon">${icon(TEMPLATES[record.doc.template]?.icon || 'file')}</span><span><strong>${esc(record.doc.meta.title || 'Без названия')}</strong><small>${esc(TEMPLATES[record.doc.template]?.short || '')}</small></span>${icon('chevron')}
-    </button>`).join('')}</div>` : '<p>В этом профиле браузера ещё нет черновиков.</p>',
+    </button>`).join('')}</div>` : available ? '<p>В этом профиле браузера ещё нет черновиков.</p>' : ''),
   `${button('import', 'Открыть файл', 'upload')}${button('new', 'Новый отчёт', 'plus')}`);
 }
 
@@ -828,6 +830,7 @@ function changeTheme() {
   for (const button of document.querySelectorAll('.theme-button')) {
     button.querySelector('span').innerHTML = icon(dark ? 'sun' : 'moon');
     button.setAttribute('aria-pressed', String(dark));
+    button.title = dark ? 'Включить светлую тему' : 'Включить тёмную тему';
   }
 }
 
@@ -905,7 +908,15 @@ function removeBlock(result, confirmed = false) {
   } else remove();
 }
 
+const exportMenu = $('#export-menu');
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && exportMenu.open && !dialog.open) {
+    exportMenu.open = false;
+    exportMenu.querySelector('summary').focus();
+  }
+});
 document.addEventListener('click', async event => {
+  if (exportMenu.open && !exportMenu.contains(event.target)) exportMenu.open = false;
   const target = event.target.closest('[data-action]');
   const action = target?.dataset.action;
   if (!action) return;
@@ -1244,7 +1255,7 @@ degreePanel.addEventListener('change',async event=>{
   const data=doc.iu3, sheet=data.sheets[row];
   try {
     const src=await imageData(event.target.files[0]);
-    if(data!==doc.iu3) return;
+    if(data!==doc?.iu3) return;
     if(upload==='forms') data.forms[row]=src;
     else sheet.src=src;
     changed();

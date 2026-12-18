@@ -1,11 +1,11 @@
 const memory = new Map();
-const database = typeof indexedDB === 'undefined' ? Promise.resolve(null) : new Promise(resolve => {
+const database = new Promise(resolve => {
   const request = indexedDB.open('list-notebook', 1);
   request.onupgradeneeded = () => request.result.createObjectStore('reports', { keyPath: 'key' });
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => resolve(null);
   request.onblocked = () => resolve(null);
-});
+}).catch(() => null);
 
 export function getPreference(name) {
   try {
@@ -35,8 +35,14 @@ async function transaction(mode, operation) {
 }
 
 export async function listReports() {
-  const records = await transaction('readonly', store => store.getAll());
-  return (records || [...memory.values()]).sort((a, b) => b.updated - a.updated);
+  const records = await transaction('readonly', store => store.getAll()).catch(() => null);
+  const merged = new Map((records || []).map(record => [record.key, record]));
+  // A failed write must not hide a new draft or expose its older saved copy.
+  for (const [key, record] of memory) merged.set(key, record);
+  return {
+    available: records !== null,
+    reports: [...merged.values()].sort((a, b) => b.updated - a.updated)
+  };
 }
 
 export async function getReport(key) {
@@ -47,6 +53,8 @@ export async function putReport(key, doc) {
   const record = { key, doc: structuredClone(doc), updated: Date.now() };
   memory.set(key, record);
   const result = await transaction('readwrite', store => store.put(record));
+  // Do not retain large images after a successful write or shadow edits from another tab.
+  if (result !== null && memory.get(key) === record) memory.delete(key);
   return result !== null;
 }
 

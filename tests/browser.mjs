@@ -1,4 +1,5 @@
 import './norm.mjs';
+import './storage.mjs';
 import {testVR} from './vr.mjs';
 import './drag.mjs';
 import { formulaExamples } from '../formula.mjs';
@@ -198,6 +199,25 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   assert(await query("document.documentElement.scrollWidth <= innerWidth"));
+  await click('.workspace .theme-button');
+  assert.equal(await query("document.documentElement.dataset.theme"),'dark');
+  assert(await query("getComputedStyle(document.querySelector('.table-editor th')).backgroundColor === 'rgb(42, 52, 84)'"));
+  await click('.workspace .theme-button');
+  for (const width of [320,390,680,820,1280]) {
+    await send('Emulation.setDeviceMetricsOverride', {width,height:844,deviceScaleFactor:1,mobile:false});
+    await click('#export-menu summary');
+    const result = await query(`(() => {
+      const panel=document.querySelector('.menu-panel').getBoundingClientRect();
+      const bounds=document.querySelector('.workspace-bar').getBoundingClientRect();
+      const norm=document.querySelector('[data-action=norm]').getBoundingClientRect();
+      return {width:document.documentElement.scrollWidth, left:panel.left, right:panel.right, norm:norm.right, toolbar:bounds.right};
+    })()`);
+    assert(result.left>=0 && result.right<=width && result.norm<=result.toolbar+1 && result.width<=width,
+      'Layout at '+width+'px '+JSON.stringify(result));
+    await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
+    assert.equal(await query("document.querySelector('#export-menu').open"),false);
+  }
+  await send('Emulation.setDeviceMetricsOverride', {width:390,height:844,deviceScaleFactor:1,mobile:false});
   const sidebarHeight = "document.querySelector('.sidebar-slot').getBoundingClientRect().height";
   assert(await query(sidebarHeight) > 40);
   await click(sidebarToggle);
