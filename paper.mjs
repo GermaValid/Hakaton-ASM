@@ -1,4 +1,4 @@
-import { documentIndex, titleProfile, iuProfile } from './model.mjs';
+import { forOutput, documentIndex, titleProfile, iuProfile } from './model.mjs';
 import { renderFormula } from './formula.mjs';
 import { bmstuCrest } from './crest.mjs';
 
@@ -306,6 +306,7 @@ async function graphicSheet(stage,doc,sheet,i,total) {
 }
 
 export async function makePaper(doc) {
+  doc=forOutput(doc);
   const degree = doc.iu3 ? degreeParts(structuredClone(doc)) : null;
   if (degree) doc = {...doc,blocks:degree.entries};
   const stage = document.createElement('div');
@@ -462,9 +463,17 @@ export async function makePaper(doc) {
       return hasRoom;
     }
 
-    if (doc.blocks.length) {
+    const abstractPages=[];
+    let entries=doc.blocks;
+    if(doc.template==='rpz' && /^(реферат|аннотация)$/iu.test(entries[0]?.title?.trim())){
       startPage();
-      walk(doc.blocks);
+      walk(entries.slice(0,1));
+      abstractPages.push(...pages.splice(0));
+      entries=entries.slice(1);
+    }
+    if (entries.length) {
+      startPage();
+      walk(entries);
       if (!current.content.children.length) pages.pop();
     }
 
@@ -490,7 +499,7 @@ export async function makePaper(doc) {
       }
     }
 
-    const prefix=1+(degree ? degree.spec.forms.length+Number(degree.annotation) : 0);
+    const prefix=1+abstractPages.length+(degree ? degree.spec.forms.length+Number(degree.annotation) : 0);
     const beforeBody=prefix+tocPages.length;
     const afterSources=degree?.source && degree.entries[degree.entries.indexOf(degree.source)+1];
     const endOfText=beforeBody+(chapterPages.get(afterSources?.id) ?? chapterPages.get('@appendices') ?? chapterPages.get('@sheets') ?? (pages.length+1))-1;
@@ -502,10 +511,11 @@ export async function makePaper(doc) {
       for(const [i,sheet] of degree.sheets.entries()) graphics.push(await graphicSheet(stage,doc,sheet,i,degree.sheets.length));
     }
     for (const [reference, sectionId] of pageReferences) {
-      reference.textContent = chapterPages.get(sectionId) + beforeBody;
+      const abstract=abstractPages.some(p=>Array.from(p.content.querySelectorAll('[data-section]')).some(h=>h.dataset.section===sectionId));
+      reference.textContent = chapterPages.get(sectionId) + (abstract?1:beforeBody);
     }
     const report = document.createDocumentFragment();
-    for (const [index, { page }] of [title, ...front, ...tocPages, ...pages, ...graphics].entries()) {
+    for (const [index, { page }] of [title, ...front, ...abstractPages, ...tocPages, ...pages, ...graphics].entries()) {
       if (degree) page.classList.add('degree');
       if (index && !page.matches('.form-page,.degree-sheet')) page.append(element('div', 'paper-page-number', String(index + 1)));
       report.append(page);

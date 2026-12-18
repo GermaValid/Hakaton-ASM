@@ -83,7 +83,7 @@ const templateLayouts = {
     ['Критерии оценивания'],
     ['Рекомендуемая литература'],
   ],
-  rpz: researchLayout,
+  rpz: [['Реферат'], ...researchLayout.slice(0,-1), ['Приложение А']],
 };
 
 const defaultFaculty = 'Информатика, искусственный интеллект и системы управления';
@@ -439,3 +439,61 @@ const demoPlot = 'data:image/png;base64,' + [
   'THCSIE1zjEtzDFaCIAiCIAiCIAiCxFqcUuEEe5GAbXbOP67HGHzNLklSh5M6BNgMkhS1DdggZbXNwBL4aoazWdCAsFs3IIAg',
   'CIIgCIIgCIIgCIJ4+h/LdI1mPNHeHQAAAABJRU5ErkJggg==',
 ].join('');
+// The editor keeps the structural folder so existing block IDs and nesting remain editable.
+export function isBodyFolder(b) {
+  return b.type==='section' && b.level===1 && /^основная часть$/iu.test(b.title.trim()) &&
+    b.blocks.some(x=>x.type==='section') &&
+    b.blocks.every(x=>x.type==='section'||(x.type==='text'&&!x.text.trim()));
+}
+
+export function isBibliography(b) {
+  return b.role==='sources'||/^(?:список (?:использованных )?(?:источников|литературы)|литература)$/iu.test(b.title?.trim());
+}
+
+export function isGlossary(b) {
+  return /^(?:перечень|список) (?:сокращений|обозначений)/iu.test(b?.title?.trim());
+}
+
+export const sourcePrefix=/^(?:\[(\d+)\]|(\d{1,3})[.)](?=\s))\s*/u;
+export const appendixLetters='АБВГДЕЖИКЛМНПРСТУФХЦШЩЭЮЯ';
+export function appendixHeading(title,index) {
+  const match=/^приложение(?:\s+([A-ZА-ЯЁ])(?=[.\s:—–-]|$))?\s*[.:—–-]?\s*(.*)$/iu.exec(title.trim());
+  if(!match||!/^приложение(?:$|[.\s:—–-])/iu.test(title.trim())||!appendixLetters[index])return null;
+  const suffix=match[2].trim();
+  return 'Приложение '+appendixLetters[index]+(suffix?' '+suffix:'');
+}
+
+export function punctuateList(text) {
+  return text.split('\n').map(s=>s.trimEnd().replace(/([\p{L}\p{N})»])$/u,'$1.')).join('\n');
+}
+
+export function forOutput(doc){
+  if(doc.template!=='rpz')return doc;
+  let appendix=0;
+  const blocks=doc.blocks.flatMap(b=>{
+    if(b.type!=='section')return [b];
+    if(isBodyFolder(b))return b.blocks.filter(x=>x.type==='section');
+    const heading=appendixHeading(b.title,appendix);
+    if(heading){
+      appendix++;
+      return [{...b,title:heading.toUpperCase()}];
+    }
+    if(isGlossary(b))return [{...b,blocks:b.blocks.map(x=>x.type==='text'?{...x,text:punctuateList(x.text)}:x)}];
+    if(!isBibliography(b))return [b];
+    let count=0;
+    return [{...b,title:'Список использованных источников',blocks:b.blocks.map(x=>{
+      if(x.type!=='text')return x;
+      const text=x.text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>{
+        const prefix=sourcePrefix.exec(s);
+        // Keep conflicting explicit numbers until the author resolves the references.
+        const n=prefix?Number(prefix[1]||prefix[2]):count+1;
+        count++;
+        return n+'.\u00a0'+s.replace(sourcePrefix,'');
+      }).join('\n');
+      return {...x,text};
+    })}];
+  });
+  const abstract=blocks.findIndex(b=>/^реферат$|^аннотация$/iu.test(b.title?.trim()));
+  if(abstract>0)blocks.unshift(...blocks.splice(abstract,1));
+  return {...doc,blocks};
+}

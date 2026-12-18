@@ -97,6 +97,27 @@ try {
   await click('#start-screen [data-action=demo]');
   await waitFor(() => query("document.querySelector('#document-title')?.textContent.includes('RC-цепи')"));
   await testVR(query,click);
+  await evaluate(`(async()=>{
+    const {makeDocument}=await import('./model.mjs');
+    const {makePaper}=await import('./paper.mjs');
+    const {buildWord}=await import('./word.mjs');
+    const doc=makeDocument('rpz');
+    doc.blocks[0].blocks[0].text='Цель исследования.';
+    doc.blocks.at(-1).title='Приложение';
+    doc.blocks.at(-2).blocks[0].text='[1] Проверка источника.';
+    const root=await makePaper(doc);
+    const pages=[...root.querySelectorAll('.paper-page')];
+    const toc=pages[2];
+    if(!pages[1].textContent.includes('Реферат') || !toc.querySelector('.print-toc-title'))throw Error('Front matter');
+    if(root.textContent.includes('Основная часть')||!toc.textContent.includes('ПРИЛОЖЕНИЕ А'))throw Error('Headings');
+    for(const row of toc.querySelectorAll('.print-toc-row')){
+      const page=pages[Number(row.lastChild.textContent)-1];
+      if(!page?.textContent.includes(row.firstChild.textContent))throw Error('TOC '+row.textContent);
+    }
+    const xml=new TextDecoder().decode(buildWord(root));
+    if(!xml.includes('1. Проверка источника.')||!xml.includes('ПРИЛОЖЕНИЕ А')||xml.includes('ОСНОВНАЯ ЧАСТЬ')) throw Error('Coursework DOCX');
+  })()`);
+
   assert(await query("!document.querySelector('[data-action=docx]').hidden"));
   const caption='.kind-figure [data-field=caption]';
   const original=await query("document.querySelector('.kind-figure [data-field=caption]').value");

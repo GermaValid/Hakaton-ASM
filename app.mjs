@@ -4,7 +4,7 @@ import { launchVR, showPanel } from './vr.mjs';
 import { renderDegree, inspectDegree } from './degree.mjs';
 import { buildWord } from './word.mjs';
 import { enableDrag } from './drag.mjs';
-import { TEMPLATES, makeDocument, makeBlock, readDocument, documentIndex, titleProfile } from './model.mjs';
+import { isBodyFolder, TEMPLATES, makeDocument, makeBlock, readDocument, documentIndex, titleProfile } from './model.mjs';
 import { parseFormula, renderFormula, formulaVariables, formulaExamples } from './formula.mjs';
 import { buildLatexArchive } from './latex.mjs';
 import { makePaper, escapeHtml as esc, paragraphs } from './paper.mjs';
@@ -419,12 +419,14 @@ async function checkNorm(undo=[]){
       ({meta:'Титульный лист',front:'Бланки',sheets:'Листы А3'}[item.target]||'Документ');
     return '<button data-action="norm-jump" data-n="'+i+'"><strong>'+esc(label)+'</strong><span>'+esc(item.message)+'</span></button>';
   });
-  normPanel.innerHTML=`<div class="norm-head"><strong role="status">${issues.length?'Замечаний — '+issues.length:'По проверенным правилам замечаний нет'}</strong>
+  const folder=doc.template==='rpz'&&doc.blocks.find(isBodyFolder);
+  normPanel.innerHTML=`<div class="norm-head"><strong role="status">${issues.length?'Замечаний — '+issues.length:'Автопроверка «Листа» завершена. Нужна проверка TestVkr'}</strong>
     ${issues.length?button('norm-ai','Замечания для ИИ','file'):''}
-    ${fixes.length?button('norm-fix','Убрать краевые пробелы ('+fixes.length+')','check'):''}
-    ${undo.length?button('norm-undo','Вернуть пробелы','edit'):''}
+    ${fixes.length?button('norm-fix','Исправить оформление ('+fixes.length+')','check'):''}
+    ${undo.length?button('norm-undo','Отменить исправления','edit'):''}
     ${iconButton('norm-close','Закрыть проверку','x')}</div>
     <p>${esc(result.summary||'')} · DOCX автоматически использует поля 30/10/20/20 мм, отступ 1,25 см и строки таблиц от 8 мм.</p>
+    ${folder?'<p>«Основная часть» служит для группировки. В текст и содержание попадут только её разделы.</p>':''}
     <div class="norm-list">${links.join('')}</div>
     <p>Предварительная проверка. Страницы в Word могут отличаться. Обновите оглавление и проверьте готовый файл в TestVkr.</p>`;
   normPanel.scrollIntoView({block:'start'});
@@ -487,6 +489,8 @@ async function updatePreview(section) {
     if (view !== 'preview' || request !== pendingPreview) return;
     preview.replaceChildren(pages);
     if (section) {
+      const selected=locate(section)?.block;
+      if(doc.template==='rpz'&&selected&&isBodyFolder(selected))section=selected.blocks.find(x=>x.type==='section').id;
       const anchor = [...preview.querySelectorAll('[data-section]')].find(item => item.dataset.section === section);
       if (anchor) anchor.scrollIntoView({ block: 'center' });
       else preview.scrollIntoView({ block: 'start' });

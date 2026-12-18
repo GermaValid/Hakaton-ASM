@@ -1,6 +1,6 @@
 import { escapeLatexText, parseFormula } from "./formula.mjs";
 
-import { documentIndex, titleProfile } from "./model.mjs";
+import { forOutput, documentIndex, titleProfile } from "./model.mjs";
 
 const line = value => escapeLatexText(String(value ?? "").trim().replace(/\s+/gu, " "));
 
@@ -233,6 +233,7 @@ ${lines.map(row => String.raw`\noindent\strut ${row}\par`).join("\n")}
 }
 
 export function buildLatex(doc) {
+  doc=forOutput(doc);
   const assets = [];
   const pieces = [];
   const { labels } = documentIndex(doc);

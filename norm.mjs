@@ -1,9 +1,8 @@
 import { parseFormula } from './formula.mjs';
-import { iuProfile } from './model.mjs';
+import { iuProfile, isBibliography, isGlossary, appendixHeading, punctuateList, sourcePrefix } from './model.mjs';
 
 const names={title:'тема',author:'автор',group:'группа',supervisor:'руководитель',reviewer:'нормоконтролёр',course:'дисциплина',department:'кафедра',faculty:'факультет',year:'год'};
 const clean=s=>s.split('\n').map(line=>line.trim()).join('\n');
-const bibliography=b=>b.role==='sources'||/^(?:список (?:использованных )?(?:источников|литературы)|литература)$/iu.test(b.title?.trim());
 const blank=s=>!s?.trim();
 
 export function inspect(doc) {
@@ -24,7 +23,7 @@ export function inspect(doc) {
 
   const spec=iuProfile(doc.template);
   const body=doc.blocks.find(b=>b.role==='body'&&b.type==='section');
-  const refs=doc.blocks.find(b=>b.type==='section'&&bibliography(b));
+  const refs=doc.blocks.find(b=>b.type==='section'&&isBibliography(b));
   const appendix=doc.blocks.find(b=>b.role==='appendix'&&b.type==='section');
   if(['nir','rpz','nir7','vkr'].includes(doc.template)){
     for(const title of ['Введение','Заключение'])
@@ -53,7 +52,7 @@ export function inspect(doc) {
           normalize(b,'title');
           if(blank(b.title)||/^(под)?(раздел|пункт)$/iu.test(b.title.trim()))report(b,'Задайте содержательное название раздела.');
           if(/[^.]\.$/u.test(b.title.trim()))report(b,'Проверьте точку в конце заголовка.');
-          const has=visit(b.blocks,b,source||bibliography(b),inAppendix||b.role==='appendix');
+          const has=visit(b.blocks,b,source||isBibliography(b),inAppendix||b.role==='appendix');
           if(!has)report(b,'Раздел пуст. Добавьте материал или удалите раздел.');
           filled ||= has;
           break;
@@ -65,7 +64,7 @@ export function inspect(doc) {
           if(source){
             for(const line of b.text.split('\n').map(s=>s.trim()).filter(Boolean)){
               sources.push(b);
-              const number=/^(?:\[(\d+)\]|(\d+)[.)])\s+/.exec(line);
+              const number=sourcePrefix.exec(line);
               if(number && Number(number[1]||number[2])!==sources.length)report(b,'Проверьте нумерацию источника '+sources.length+'. Один источник на абзац.');
             }
           } else {
@@ -109,6 +108,7 @@ export function inspect(doc) {
     return filled;
   }
   if(!visit(doc.blocks,null))report(null,'Документ не содержит заполненных блоков.');
+  if(doc.template==='rpz')inspectCourse(doc,report,fixes);
   const used=new Set();
   for(const [b,group] of citations){
     for(const item of group.split(/[,;]/)){
@@ -131,4 +131,70 @@ export function inspectLayout(doc,paper,bytes,result){
   result.summary=(spec?'До приложений':'В предпросмотре')+' — '+count+' стр. · DOCX — '+(bytes/1048576).toFixed(2)+' МБ';
   if(spec&&count<spec.min)result.issues.push({message:'До приложений нужно не менее '+spec.min+' страниц.',target:'editor'});
   if(bytes>20*1024*1024)result.issues.push({message:'DOCX больше 20 МБ. Уменьшите изображения.',target:'editor'});
+}
+
+function inspectCourse(doc,report,fixes){
+  const sections=doc.blocks.filter(b=>b.type==='section');
+  if(!sections.some(b=>/^(реферат|аннотация)$/iu.test(b.title.trim())))
+    report(null,'Перед содержанием нужен раздел «Реферат» или «Аннотация». Раскройте цель, метод и результаты.');
+  if(/расч[её]тно-пояснительная записка|на тему «/iu.test(doc.meta.title))
+    report(null,'Укажите только тему. Вид работы и слова «На тему» добавляются на титульный лист автоматически.','meta');
+  let appendix=0;
+  function suggest(b,key,value){
+    const fix=fixes.find(f=>f.block===b&&f.key===key);
+    if(fix)fix.value=value;
+    else fixes.push({block:b,key,value,old:b[key]});
+  }
+  function visit(b){
+    const title=b.title.trim();
+    const direct=b.blocks.filter(x=>x.type==='text'&&x.text.trim());
+    const paragraphs=direct.flatMap(x=>x.text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean));
+    const nested=b.blocks.filter(x=>x.type==='section');
+    const size=paragraphs.join(' ').length;
+    const conclusion=/^заключение$/iu.test(title);
+    // Risk indicators calibrated on a submitted coursework report. TestVkr thresholds are unknown.
+    if(!nested.length && (conclusion||b.level>1) && (size<450||paragraphs.length<2)){
+      report(b,'Возможен недостаточный объём ('+size+' знаков, абзацев — '+paragraphs.length+'). '+
+        (conclusion?'Сопоставьте результаты с задачами и поясните ограничения.':'Обоснуйте метод, поясните расчёты и выводы либо объедините близкие разделы.'));
+    }
+    const label=b.level===1?appendixHeading(title,appendix):null;
+    if(label){
+      appendix++;
+      if(title.toUpperCase()!==label.toUpperCase()){
+        report(b,'Заголовок в тексте и содержании должен совпадать — «'+label.toUpperCase()+'».');
+        if(/^приложение\.?$/iu.test(title))suggest(b,'title',label);
+      }
+      if(!b.blocks.some(x=>x.type==='figure'&&x.src)&&paragraphs.some(p=>/^рис(?:унок|\.)\s/iu.test(p)))
+        report(b,'В приложении есть подписи рисунков без изображений. Загрузите схемы в блоки рисунков.');
+    }
+    if(isGlossary(b))for(const x of direct){
+      const formatted=punctuateList(clean(x.text));
+      if(formatted!==clean(x.text)){
+        report(x,'Короткие строки перечня без конечной пунктуации могут вызвать замечание о правом поле.');
+        suggest(x,'text',formatted);
+      }
+    }
+    if(isBibliography(b)){
+      let n=0;
+      for(const x of direct){
+        const lines=clean(x.text).split('\n').filter(Boolean);
+        const normalized=lines.map(line=>{
+          ++n;
+          const prefix=sourcePrefix.exec(line);
+          const content=line.replace(sourcePrefix,'');
+          if(/^(?:[—–-]|URL\s*:|https?:|\(дата обращения)/iu.test(content)||content.length<16)
+            report(x,'Проверьте запись '+n+'. Не разбивайте описание источника на несколько абзацев.');
+          if(/https?:\/\/[^\s/?#]+\/?(?:\s|$)/iu.test(content))
+            report(x,'Источник '+n+' ссылается на главную страницу. Укажите точный адрес публикации.');
+          return prefix&&Number(prefix[1]||prefix[2])===n?content:line;
+        });
+        if(normalized.some((v,i)=>v!==lines[i])){
+          report(x,'Удалите ручные номера из списка. «Лист» добавит «1.», «2.» автоматически. В тексте оставьте ссылки [1], [2].');
+          suggest(x,'text',normalized.join('\n'));
+        }
+      }
+    }
+    nested.forEach(visit);
+  }
+  sections.forEach(visit);
 }
