@@ -540,3 +540,37 @@ dialog.vr-panel {
 .sidebar-controls { flex-wrap:wrap; }
 .sidebar-controls .btn { flex:1 1 135px; }
 .ai-flow { grid-template-columns:minmax(0,1fr); }
+
+.start-tools, #authors nav, #authors nav span {display:flex;align-items:center;gap:10px}
+#authors {max-width:850px;margin:auto;padding:32px clamp(20px,5vw,52px) 80px}
+#authors nav {font-size:13px;color:var(--muted)}
+#authors a {color:var(--blue)}
+#authors a:hover {text-decoration:underline}
+#authors h1 {font-size:clamp(30px,5vw,44px);letter-spacing:-.04em;margin:18px 0 0}
+#authors article {display:flex;align-items:center;justify-content:space-between;gap:clamp(22px,6vw,78px);padding:36px 0}
+#authors article+article {border-top:1px solid var(--border)}
+#authors article:nth-of-type(odd) {flex-direction:row-reverse}
+.portrait {width:31%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:16%;flex:none;display:grid;place-items:center;font-size:clamp(42px,8vw,82px);font-weight:650}
+.ai-avatar {background:radial-gradient(ellipse at 82% 8%,#91ead9,transparent 58%),linear-gradient(140deg,#4361eb,#20204c);color:white}
+.initials {background:var(--blue-soft);color:var(--blue)}
+#authors article div {flex:1}
+#authors h2 {max-width:18em;font-size:clamp(21px,3vw,30px);letter-spacing:-.025em;line-height:1.15;margin:0 0 12px;text-wrap:balance}
+#authors strong {color:var(--blue);font-size:15px}
+#authors p {color:var(--muted);font-size:15px;line-height:1.6;margin:8px 0 0}
+#authors p a {display:inline-block;margin-top:12px}
+#back-top {position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));right:22px;border:0;border-radius:50%;width:46px;height:46px;display:grid;place-items:center;color:white;background:#2a5be7;box-shadow:0 4px 18px #172b7040;z-index:12;transition:transform .18s}
+#back-top:hover {transform:translateY(-3px)}
+#back-top svg {width:24px;height:24px}
+.ai-tabs {display:flex;gap:4px;padding:4px;background:var(--surface-soft);border-radius:12px;margin-bottom:16px}
+.ai-tabs button {flex:1;border:0;padding:9px 3px;border-radius:9px;color:var(--muted);background:none;font-weight:600;font-size:13px}
+.ai-tabs [aria-selected=true] {color:var(--blue);background:var(--surface);box-shadow:var(--shadow)}
+#mcp-panel {overflow-wrap:anywhere;line-height:1.55}
+#mcp-panel ol {margin:0;padding-left:22px}
+#mcp-panel li+li {margin-top:7px}
+#mcp-panel pre {margin:4px 0;padding:12px;border-radius:12px;background:var(--surface-soft);overflow:auto;font-size:12px}
+#mcp-panel summary {cursor:pointer;font-weight:600;margin-bottom:8px}
+@media(max-width:560px){
+  #authors article,#authors article:nth-of-type(odd){align-items:flex-start;flex-direction:column;gap:16px;padding:26px 0}
+  .portrait {width:132px}
+  #back-top {right:14px}
+}

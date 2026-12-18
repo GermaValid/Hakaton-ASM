@@ -100,6 +100,7 @@ jobs:
         run: |
           mkdir -p dist
           node tests/ai.mjs dist/templates
+          cp -r authors dist/
           cp llms.txt "$RUNNER_TEMP/list-mcp.mjs" index.html favicon.svg styles.css print.css ./*.mjs dist/
           # Keep CSS and the complete module graph on one revision across Pages updates.
           mkdir -p "dist/assets/$GITHUB_SHA"

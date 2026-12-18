@@ -14,9 +14,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const temp = await mkdtemp(join(tmpdir(), 'list-browser-'));
 const chrome = process.env.CHROME || 'google-chrome';
-const types = { html: 'text/html', mjs: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' };
+const types = { html: 'text/html', mjs: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', webp:'image/webp' };
 const server = createServer(async (request, response) => {
-  const match = /^\/Hakaton-ASM\/(?:([a-z-]+\.(?:html|mjs|css|svg)))?$/.exec(request.url);
+  const match = /^\/Hakaton-ASM\/(?:([a-z-]+\.(?:html|mjs|css|svg)|authors\/[a-z]+\.webp))?$/.exec(request.url.split("?")[0]);
   if (!match) {
     response.writeHead(404).end();
     return;
@@ -88,7 +88,21 @@ try {
   await waitFor(() => query("document.readyState === 'complete' && document.querySelector('#start-screen [data-icon=plus] svg') !== null"));
   assert.equal(await query("document.querySelector('.app-shell').hidden"), true);
   assert.equal(await query("document.querySelector('#editor').textContent"), '');
+  await click('#authors-link');
+  await waitFor(()=>query("document.querySelector('#authors')?.hidden===false"));
+  assert.equal(await query("document.querySelectorAll('#authors article').length"),5);
+  await waitFor(()=>query("Array.from(document.querySelectorAll('#authors img')).every(i=>i.naturalWidth>0)"));
+  await evaluate("window.scrollTo({top:900,behavior:'instant'})");
+  await waitFor(()=>query("!document.querySelector('#back-top').hidden"));
+  await click('#back-top');
+  await waitFor(()=>query('window.scrollY===0'));
+  await click('#authors nav a');
+  await waitFor(()=>query("document.querySelector('.start-main')?.hidden===false && document.querySelector('#start-screen [data-icon=plus] svg') !== null"));
   await click('[data-action=ai]');
+  await click('#mcp-tab');
+  assert(await query("!document.querySelector('#mcp-panel').hidden && document.querySelector('.modal-footer').hidden"));
+  await click('#chat-tab');
+  assert(await query("!document.querySelector('#chat-panel').hidden && !document.querySelector('.modal-footer').hidden"));
   assert(await query("document.querySelector('#ai-prompt').value.includes('llms.txt')"));
   await click('dialog [data-action=close]');
   await click('#start-screen [data-action=new]');
@@ -195,6 +209,8 @@ try {
   await click('.formula-help button');
   assert.equal(await query("document.querySelector('.formula-input').value"), 'sum(i=1,n,a_i)');
   await fill('[data-field=mode]', 'latex', 'change');
+  await fill('[data-field=expression]', 'A=\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}');
+  assert.equal(await query("document.querySelectorAll('.kind-formula math mtd').length"),4);
   assert(await query("document.querySelector('.formula-help').textContent.includes('frac')"));
   await fill('[data-field=mode]', 'simple', 'change');
   await click('[data-action=formula-help]');

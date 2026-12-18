@@ -31,6 +31,10 @@ function math(node) {
   const items=Array.from(node.children,math);
   const [a,b,c]=items;
   const tag=node.localName;
+  if(tag==='mtable')return '<m:m>'+items.join('')+'</m:m>';
+  if(tag==='mtr')return '<m:mr>'+items.join('')+'</m:mr>';
+  if(tag==='mtd')return '<m:e>'+items.join('')+'</m:e>';
+  if(tag==='menclose')return '<m:borderBox><m:e>'+a+'</m:e></m:borderBox>';
   if(tag==='mfrac')return `<m:f><m:num>${a}</m:num><m:den>${b}</m:den></m:f>`;
   if(tag==='msqrt'||tag==='mroot')return `<m:rad><m:radPr><m:degHide m:val="${b?0:1}"/></m:radPr><m:deg>${b||''}</m:deg><m:e>${a}</m:e></m:rad>`;
   if(['munder','msub','mover','msup','msubsup','munderover'].includes(tag)){

@@ -30,3 +30,25 @@ const course=readReply(prompt.split('\nШаблон\n')[1].split('\n')[0]);
 assert.equal(course.blocks[0].title,'Реферат');
 assert.equal(course.blocks.find(b=>b.title==='Основная часть').blocks.length,4);
 assert(prompt.includes('report.list.json'));
+
+import {blockRules} from '../ai.mjs';
+import {parseFormula,renderFormula,formulaVariables} from '../formula.mjs';
+assert(guide.includes(blockRules) && prompt.includes(blockRules));
+for(const line of blockRules.split('\n').filter(s=>s.startsWith('{'))){
+  const block=JSON.parse(line);
+  if(block.type==='formula'){
+    const tex=parseFormula(block.expression,block.mode);
+    assert(renderFormula(tex,'latex').includes('<math'));
+    assert(formulaVariables(block.expression,block.mode).length);
+  }
+}
+const rows=[['Ток, А'],['0,5']];
+for(const key of ['caption','title','name','tableName']){
+  const input={template:'rpz',blocks:[{type:'table',id:'table-1',[key]:'Измерения',rows}]};
+  const doc=readReply(JSON.stringify(input));
+  assert.equal(doc.blocks[0].caption,'Измерения');
+  doc.blocks[0].caption='Новые измерения';
+  const block=readReply(JSON.stringify(doc)).blocks[0];
+  assert.deepEqual(block,{type:'table',id:'table-1',caption:'Новые измерения',rows});
+}
+assert.throws(()=>parseFormula('\\begin{matrix}x\\end{cases}','latex'));

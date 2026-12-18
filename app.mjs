@@ -568,7 +568,11 @@ function openDialog(title, body, footer = '', onSubmit) {
 function openAI(kind='rpz'){
   const options=Object.entries(TEMPLATES).map(([id,t])=>
     '<option value="'+id+'">'+(id==='rpz'?'Курсовая работа · РПЗ':esc(t.name))+'</option>').join('');
-  openDialog('Документ с помощью ИИ',`<div class="ai-flow">
+  openDialog('Работа с ИИ',`<div class="ai-tabs" role="tablist" aria-label="Способ подключения">
+      <button type="button" role="tab" id="chat-tab" aria-controls="chat-panel" aria-selected="true">Запрос для ИИ</button>
+      <button type="button" role="tab" id="mcp-tab" aria-controls="mcp-panel" aria-selected="false" tabindex="-1">MCP сервер</button>
+    </div>
+    <div role="tabpanel" aria-labelledby="chat-tab" id="chat-panel" class="ai-flow">
     <label for="ai-template">1. Выберите шаблон</label>
     <select id="ai-template">${options}</select>
     <p>Скопируйте запрос в чат и допишите задание. В запросе уже есть шаблон и правила оформления. Если чат выдаёт только текст, вставьте его ответ ниже.</p>
@@ -578,8 +582,52 @@ function openAI(kind='rpz'){
     <textarea id="ai-reply" rows="5" spellcheck="false" placeholder="JSON документа или ответ с одним блоком JSON"></textarea>
     <p id="ai-error" role="alert"></p>
     <p>«Лист» создаст новый черновик в этом браузере и проверит его. Исходные документы сохранятся.</p>
-    <a href="https://github.com/GermaValid/Hakaton-ASM#list-mcp" target="_blank" rel="noopener">Подключить MCP для автоматической выдачи файлов</a>
+    </div>
+    <div role="tabpanel" aria-labelledby="mcp-tab" class="ai-flow" id="mcp-panel" hidden>
+      <strong>Локальный сервер «Листа»</strong>
+      <p>Понадобится ИИ-клиент с поддержкой локального MCP через stdio. Сервер работает с переданным проектом и не читает открытые вкладки или черновики браузера.</p>
+      <ol>
+        <li>Установите <a href="https://nodejs.org/" target="_blank" rel="noopener">Node.js 22 или новее</a> и Chrome, Chromium или Edge. Проверьте версию командой <code>node -v</code>.</li>
+        <li><a href="./list-mcp.mjs" download>Скачайте list-mcp.mjs</a> и сохраните в постоянной папке. Для Windows в примере это C:/Tools.</li>
+        <li>В настройках MCP клиента добавьте сервер list-bmstu. Укажите команду node и абсолютный путь к файлу в аргументах. Для клиентов с конфигурацией mcpServers добавьте запись в существующий JSON.</li>
+      </ol>
+      <pre><code>{
+  "mcpServers": {
+    "list-bmstu": {
+      "command": "node",
+      "args": ["C:/Tools/list-mcp.mjs"],
+      "env": {"LIST_EMBED": "1"}
+    }
+  }
+}</code></pre>
+      <p>Перезапустите клиент. Он сам запустит сервер. Попросите ИИ вызвать get_template для rpz. Должен вернуться шаблон. Для готовой работы попросите выполнить check_report и после исправлений render_report. Если браузер не найден, добавьте в env переменную CHROME с полным путём к нему.</p>
+      <p>DOCX, PDF и .list.json сохраняются в папке List-reports домашнего каталога. Загрузите .list.json на главной странице. Проверку TestVkr выполняйте отдельно.</p>
+      <details><summary>Как запустить и сам редактор локально</summary>
+        <p>Скачайте <a href="https://github.com/GermaValid/Hakaton-ASM/archive/refs/heads/main.zip">архив проекта</a>, распакуйте в отдельную папку, откройте терминал рядом с index.html. При наличии Python 3 выполните команды ниже (в Windows можно заменить python3 на py).</p>
+        <pre>node mcp/build.mjs
+python3 -m http.server 8080 --bind 127.0.0.1</pre>
+        <a href="http://127.0.0.1:8080/" target="_blank" rel="noopener">Открыть локальный редактор ↗</a>
+      </details>
     </div>`, '<button class="btn btn-primary" type="button" data-action="ai-open">Открыть и проверить</button>');
+  const tabs=Array.from(dialog.querySelectorAll('[role=tab]'));
+  function switchTab(tab){
+    for(const t of tabs){
+      t.setAttribute('aria-selected',String(t===tab));
+      t.tabIndex=t===tab?0:-1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden=t!==tab;
+    }
+    dialog.querySelector('.modal-footer').hidden=tab.id==='mcp-tab';
+    tab.focus();
+  }
+  for(const tab of tabs){
+    tab.onclick=()=>switchTab(tab);
+    tab.onkeydown=e=>{
+      if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+        e.preventDefault();
+        switchTab(e.key==='Home'?tabs[0]:e.key==='End'?tabs[1]:tabs.find(t=>t!==tab));
+      }
+    };
+  }
   const picker=$('#ai-template');
   picker.value=Object.hasOwn(TEMPLATES,kind)?kind:'rpz';
   function refreshPrompt(){
@@ -1231,6 +1279,16 @@ function start() {
   setSidebar(getPreference('sidebar') !== 'collapsed');
   if (getPreference('theme') === 'dark') changeTheme();
   const params=new URLSearchParams(location.search);
-  if(params.has('ai'))openAI(params.get('ai'));
+  const backTop=$('#back-top');
+  const updateTop=()=>{ backTop.hidden=window.scrollY<240; };
+  window.addEventListener('scroll',updateTop,{passive:true});
+  backTop.onclick=()=>window.scrollTo({top:0,behavior:'instant'});
+  updateTop();
+  if(params.has('authors')){
+    $('.start-main').hidden=true;
+    $('#authors').hidden=false;
+    $('#authors-link').hidden=true;
+    document.title='Авторы — Лист';
+  } else if(params.has('ai'))openAI(params.get('ai'));
 }
 start();

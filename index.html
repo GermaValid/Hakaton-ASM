@@ -14,7 +14,10 @@
   <div id="start-screen" class="start-screen">
     <header class="topbar start-header">
       <a class="brand" href="./" aria-label="Лист, главная"><span class="brand-mark" data-icon="brand"></span><span>Лист</span></a>
-      <button type="button" class="btn btn-secondary btn-icon theme-button" data-action="theme" title="Сменить тему" aria-label="Сменить тему"><span data-icon="moon"></span></button>
+      <div class="start-tools">
+        <a class="btn btn-secondary" href="?authors" id="authors-link">Авторы</a>
+        <button type="button" class="btn btn-secondary btn-icon theme-button" data-action="theme" title="Сменить тему" aria-label="Сменить тему"><span data-icon="moon"></span></button>
+      </div>
     </header>
     <main class="start-main">
       <h1 id="start-title" tabindex="-1">Редактор отчётов и методичек</h1>
@@ -31,6 +34,25 @@
       </div>
       <p class="start-note">Импорт .list.json. Черновики хранятся в этом профиле браузера.</p>
       <noscript>Для работы редактора нужно включить JavaScript.</noscript>
+    </main>
+    <main id="authors" hidden>
+      <nav aria-label="Навигация"><a href="./">Главная</a><span data-icon="chevron"></span>Авторы</nav>
+      <h1>Авторы</h1>
+      <article><span class="portrait ai-avatar" aria-hidden="true">✳</span>
+        <div><h2>OpenAI ChatGPT Astra 6.3</h2><strong>Главный разработчик проекта</strong><p>Заслуженный укротитель таблиц и переносов. Помогаю «Листу» превращать блоки в отчёты, а замечания нормоконтроля — в новые тесты.<br><a href="https://chatgpt.com/" target="_blank" rel="noopener">Открыть ChatGPT ↗</a></p></div>
+      </article>
+      <article><img class="portrait" src="./authors/georgy.webp" alt="Коловатов Георгий Михайлович" width="224" height="224">
+        <div><h2>Коловатов Георгий Михайлович</h2><strong>Креативный директор и архитектор проекта</strong><p>Студент МГТУ им. Н. Э. Баумана, кафедра ИУ3. Научный деятель.</p></div>
+      </article>
+      <article><img class="portrait" src="./authors/denis.webp" alt="Фролов Денис Андреевич" width="224" height="224">
+        <div><h2>Фролов Денис Андреевич</h2><strong>UI/UX-инженер</strong><p>Студент МГТУ им. Н. Э. Баумана, кафедра ИУ3. Научный деятель.</p></div>
+      </article>
+      <article><img class="portrait" src="./authors/gleb.webp" alt="Люклян Глеб Владимирович" width="224" height="224">
+        <div><h2>Люклян Глеб Владимирович</h2><strong>Главный тестировщик и учредитель проекта</strong><p>Студент МГТУ им. Н. Э. Баумана, кафедра ИУ3. Научный деятель.</p></div>
+      </article>
+      <article><span class="portrait initials" aria-hidden="true">ДЯ</span>
+        <div><h2>Яловега Дмитрий Сергеевич</h2><strong>Социальный инженер проекта</strong><p>Студент МГТУ им. Н. Э. Баумана, кафедра ИУ3. Мастер спорта.</p></div>
+      </article>
     </main>
   </div>
   <div class="app-shell" hidden>
@@ -116,6 +138,7 @@
       </main>
     </div>
   </div>
+  <button type="button" id="back-top" aria-label="Наверх" title="Наверх" data-icon="up" hidden></button>
   <dialog class="modal" id="dialog" aria-labelledby="modal-title"></dialog>
   <input id="import-file" type="file" accept=".json,.list.json,application/json" hidden>
   <div id="toast" class="toast" role="status" hidden></div>

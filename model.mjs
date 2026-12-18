@@ -331,7 +331,7 @@ function readBlocks(items, expectedLevel, ids) {
       case 'formula':
         return {
           ...block,
-          mode: source.mode === 'latex' ? 'latex' : 'simple',
+          mode: source.mode === 'latex' || (!source.mode && /\\[a-zA-Z]|\$/.test(readText(source.expression))) ? 'latex' : 'simple',
           expression: readText(source.expression),
           explain: source.explain === true,
           variables: Array.isArray(source.variables) ? source.variables.map(value => {
@@ -340,7 +340,8 @@ function readBlocks(items, expectedLevel, ids) {
           }) : [],
         };
       case 'table':
-        return { ...block, caption: readText(source.caption), rows: readRows(source.rows) };
+        return { ...block, caption: [source.caption,source.title,source.name,source.tableName]
+          .map(v=>readText(v)).find(v=>v.trim()) || '', rows: readRows(source.rows) };
     }
   });
 }

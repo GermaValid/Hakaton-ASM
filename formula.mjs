@@ -20,6 +20,10 @@ const operators = new Map([
   ['partial', '∂'], ['nabla', '∇'], ['infty', '∞'], ['ldots', '…'], ['dots', '…'],
   ['cdots', '⋯'], ['langle', '⟨'], ['rangle', '⟩'], ['lvert', '|'], ['rvert', '|'],
   ['{', '{'], ['}', '}'], ['%', '%'], ['&', '&'], ['_', '_'], ['#', '#'], ['$', '$'],
+  ['circ','∘'], ['bullet','∙'], ['ast','∗'], ['star','⋆'], ['propto','∝'], ['angle','∠'],
+  ['Rightarrow','⇒'], ['Leftarrow','⇐'], ['Leftrightarrow','⇔'], ['leftrightarrow','↔'],
+  ['forall','∀'], ['exists','∃'], ['subseteq','⊆'], ['cup','∪'], ['cap','∩'], ['perp','⊥'],
+  ['ll','≪'], ['gg','≫'], ['simeq','≃'], ['parallel','∥'], ['vert','|'], ['|','‖'],
   ['Vert', '‖'], ['lVert', '‖'], ['rVert', '‖'],
 ]);
 const texOperators = new Map([
@@ -246,9 +250,11 @@ class LatexParser {
     return this.row();
   }
 
-  row(end, command = false) {
+  row(end, command = false, cell = false) {
     const parts = [];
     while (this.current().value && !(this.current().value === end && this.current().command === command)) {
+      const token=this.current();
+      if(cell && (token.command ? ['end','\\'].includes(token.value) : token.value==='&'))break;
       let base = this.item();
       const limits = this.take('limits', true);
       const noLimits = this.take('nolimits', true);
@@ -333,7 +339,35 @@ class LatexParser {
     fail('Неожиданный символ LaTeX «' + token.value + '».');
   }
 
+  grid() {
+    const name=this.bracketedText();
+    if(!['matrix','pmatrix','bmatrix','vmatrix','Vmatrix','Bmatrix','cases','aligned','gathered'].includes(name))
+      fail('Окружение «'+name+'» не поддерживается. Используйте aligned или отдельные блоки.');
+    const rows=[];
+    while(true){
+      const cells=[];
+      do {cells.push(this.row(null,false,true));} while(this.take('&'));
+      if(cells.length>10)fail('Допускается до 10 столбцов в формуле.');
+      rows.push(cells);
+      if(this.take('end',true))break;
+      this.require('\\',true);
+      if(this.take('end',true))break;
+    }
+    if(this.bracketedText()!==name)fail('Начало и конец окружения не совпадают.');
+    if(rows.some(r=>r.length!==rows[0].length))fail('Проверьте количество столбцов в строках формулы.');
+    return {kind:'grid',name,rows};
+  }
+
   command(name) {
+    if(name==='begin')return this.grid();
+    if(name==='boxed')return {kind:'boxed',value:this.argument()};
+    if(name==='degree')return atom('°','operator','{}^{\\circ}');
+    if(name==='mbox'||name==='textrm')name='text';
+    if(name==='lbrack'||name==='rbrack')return atom(name==='lbrack'?'[':']');
+    if(['arccot','tg','ctg'].includes(name))return {kind:'text',command:'operatorname',value:name};
+    if(['sinh','cosh','tanh','lg','arg','gcd','sec','csc','cot','Re','Im'].includes(name))
+      return atom(name,'function','\\'+name);
+
     const latex = '\\' + name;
     if (greek.has(name)) return variable(name);
     if (operators.has(name)) return atom(operators.get(name), 'operator', latex);
@@ -386,6 +420,8 @@ const withoutBraces = node => node.kind === 'brace' ? node.inner : node;
 
 function serializeLatex(node) {
   switch (node.kind) {
+    case 'boxed': return '\\boxed'+texBraces(serializeLatex(node.value));
+    case 'grid': return '\\begin{'+node.name+'}'+node.rows.map(r=>r.map(serializeLatex).join(' & ')).join(' \\\\ ')+'\\end{'+node.name+'}';
     case 'atom': return latexAtom(node);
     case 'sequence': return node.items.map(serializeLatex).join(' ');
     case 'binary': {
@@ -431,6 +467,15 @@ function serializeMathML(node) {
       if (node.role === 'function') return mathTag('mi', glyph, ' mathvariant="normal"');
       return mathTag('mo', glyph);
     }
+    case 'boxed': return mathTag('menclose',serializeMathML(node.value),' notation="box"');
+    case 'grid': {
+      const pair=({pmatrix:'()',bmatrix:'[]',Bmatrix:'{}',vmatrix:'||',Vmatrix:'‖‖',cases:'{'})[node.name]||'';
+      const table=mathTag('mtable',node.rows.map(row=>mathTag('mtr',row.map((cell,i)=>{
+        const align=node.name==='cases'?'left':node.name==='aligned'?(i%2?'left':'right'):'center';
+        return mathTag('mtd',serializeMathML(cell),' style="text-align:'+align+'"');
+      }).join(''))).join(''));
+      return mathTag('mrow',(pair?mathTag('mo',pair[0]):'')+table+(pair[1]?mathTag('mo',pair[1]):''));
+    }
     case 'sequence': return mathTag('mrow', node.items.map(serializeMathML).join(''));
     case 'binary': {
       const glyph = escapeHtml(node.glyph || '⁢');
@@ -472,7 +517,15 @@ function trimMathDelimiters(source) {
 }
 
 function parseTree(input, mode) {
-  const source = mode === 'latex' ? trimMathDelimiters(String(input ?? '').trim()) : String(input ?? '').trim();
+  let source = String(input ?? '').trim();
+  if(mode==='latex'){
+    source=trimMathDelimiters(source);
+    const wrapper=/^\\begin\{(equation\*?|align\*?|gather\*?)\}([\s\S]*)\\end\{\1\}$/u.exec(source);
+    if(wrapper){
+      const env=wrapper[1].startsWith('align')?'aligned':wrapper[1].startsWith('gather')?'gathered':'';
+      source=env?'\\begin{'+env+'}'+wrapper[2]+'\\end{'+env+'}':wrapper[2].trim();
+    }
+  }
   if (!source) fail('Запишите формулу.');
   if (source.length > 4096) fail('Разделите формулу на выражения короче 4096 символов.');
   const parser = mode === 'latex' ? new LatexParser(source) : new SimpleParser(source);
@@ -538,6 +591,8 @@ export function formulaVariables(input, mode = 'simple') {
         }
         break;
       case 'binary': walk(node.left); walk(node.right); break;
+      case 'grid': node.rows.forEach(row=>row.forEach(walk)); break;
+      case 'boxed': walk(node.value); break;
       case 'sequence': node.items.forEach(walk); break;
       case 'fraction': walk(node.numerator); walk(node.denominator); break;
       case 'group':
@@ -575,6 +630,10 @@ export const formulaExamples = {
     ['x <= 1.5', 'Сравнения =, !=, <, >, <=, >=, ≈, ∼. Десятичный разделитель — точка.']
   ],
   latex: [
+    ['\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}', 'Матрица. Также доступны matrix, bmatrix, Bmatrix, vmatrix и Vmatrix.'],
+    ['f(x)=\\begin{cases}x&x\\ge0\\\\-x&x<0\\end{cases}', 'Кусочная функция'],
+    ['\\begin{aligned}y&=a+b\\\\z&=a-b\\end{aligned}', 'Несколько строк с выравниванием по &'],
+    ['\\boxed{T=25^{\\circ}\\mathrm{C}}','Рамка и градусы'],
     ['\\frac{a}{b}', 'Дробь'], ['\\sqrt[3]{x}', 'Корень третьей степени'],
     ['\\sum_{i=1}^{n} a_i', 'Сумма'], ['\\int_0^1 x^2\\,dx', 'Интеграл'],
     ['\\log_{2}(x)', 'Логарифм'], ['U_{\\text{вх}}^{2}', 'Индексы'],
