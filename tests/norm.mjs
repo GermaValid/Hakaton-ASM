@@ -46,3 +46,6 @@ assert.equal(forOutput(legacy).blocks[2].blocks[0].text,'Существенны�
 for(const fix of checks.fixes)fix.block[fix.key]=fix.value;
 assert.equal(inspect(legacy).fixes.length,0);
 assert.equal(makeDocument('rpz').blocks[0].title,'Реферат');
+import {glossaryText} from '../model.mjs';
+assert.equal(glossaryText('A — a.\nB — b.\nC — c.\nD — d.'),'A — a; B — b; C — c; D — d.');
+assert.equal(glossaryText('Фраза.\nДругая фраза.'),'Фраза.\nДругая фраза.');

@@ -119,7 +119,10 @@ export function buildWord(paper) {
         body+=center(node.lastChild.textContent);
       }else if(node.matches('.print-table')){
         body+=p(node.firstChild.textContent,{align:'left',keep:true});
-        const rows=all(node,'tr').map(row=>Array.from(row.cells,cell=>center(cell.textContent,{size:24})));
+        const lines=all(node,'tr');
+        const compact=lines.length<=10 && node.textContent.length<600;
+        const rows=lines.map((row,i)=>Array.from(row.cells,cell=>
+          center(cell.textContent,{size:24,keep:compact && i<lines.length-1})));
         body+=table(rows,rows[0].map(()=>Math.floor(9638/rows[0].length)),true);
       }else if(node.matches('.print-equation-group')){
         const eq=node.querySelector('math');

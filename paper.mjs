@@ -380,6 +380,26 @@ export async function makePaper(doc) {
     function appendTable(block, label) {
       const [header, ...rows] = block.rows;
       const title = 'Таблица ' + label + (block.caption ? ' — ' + block.caption : '');
+      // Move compact tables intact if they fit on a fresh page.
+      if(rows.length<=20 && current.content.children.length){
+        const trial=linesAsTable(title,header);
+        for(const cells of rows){
+          const row=trial.body.insertRow();
+          for(const cell of cells)row.append(element('td','',cell));
+        }
+        current.content.append(trial.figure);
+        if(fits(current.content))return;
+        trial.figure.remove();
+        const probe=newPage(stage);
+        probe.content.append(trial.figure);
+        const intact=fits(probe.content);
+        probe.page.remove();
+        if(intact){
+          startPage();
+          current.content.append(trial.figure);
+          return;
+        }
+      }
       let part = linesAsTable(title, header);
       append(part.figure);
 
@@ -486,6 +506,7 @@ export async function makePaper(doc) {
       for (const section of sections) {
         const row = element('div', 'print-toc-row');
         row.dataset.level = section.level;
+        row.dataset.tocId = section.id;
         const heading = element('span', 'print-toc-label', [section.number, section.title.trim() || 'Раздел'].filter(Boolean).join(' '));
         const pageRef = element('span', 'print-toc-page', '0000');
         row.append(heading, element('span', 'print-toc-dots'), pageRef);

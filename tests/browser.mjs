@@ -114,6 +114,16 @@ try {
       const page=pages[Number(row.lastChild.textContent)-1];
       if(!page?.textContent.includes(row.firstChild.textContent))throw Error('TOC '+row.textContent);
     }
+    const {inspectLayout}=await import('./norm.mjs');
+    const review={issues:[]};
+    inspectLayout(doc,root,1024,review);
+    if(review.issues.length||!review.summary.endsWith('— 1'))throw Error(JSON.stringify(review));
+    const broken=root.cloneNode(true);
+    broken.insertBefore(broken.children[2],broken.children[1]);
+    broken.querySelector('.print-toc-page').textContent='99';
+    [...broken.querySelectorAll('.print-paragraph')].find(p=>p.textContent.includes('Проверка источника')).textContent='Проверка источника.';
+    inspectLayout(doc,broken,1024,review);
+    for(const warning of ['порядок','номер источника','Номер страницы'])if(!review.issues.some(x=>x.message.includes(warning)))throw Error(warning);
     const xml=new TextDecoder().decode(buildWord(root));
     if(!xml.includes('1. Проверка источника.')||!xml.includes('ПРИЛОЖЕНИЕ А')||xml.includes('ОСНОВНАЯ ЧАСТЬ')) throw Error('Coursework DOCX');
   })()`);

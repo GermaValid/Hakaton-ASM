@@ -280,6 +280,11 @@
   list-style: none;
 }
 
+.paper-content > .print-table:first-child,
+.paper-content > .print-figure:first-child {
+  margin-top: 0;
+}
+
 .print-table figcaption {
   text-align: left;
 }

@@ -467,6 +467,20 @@ export function punctuateList(text) {
   return text.split('\n').map(s=>s.trimEnd().replace(/([\p{L}\p{N})»])$/u,'$1.')).join('\n');
 }
 
+// Short isolated lines in a glossary can be misread as a ragged right margin.
+// Combine only uniform abbreviation–definition pairs, retaining their order.
+export function glossaryText(text){
+  const lines=punctuateList(text).split('\n').map(s=>s.trim()).filter(Boolean);
+  if(lines.length<4||!lines.every(s=>/^[^—]{1,24}\s+—\s+.+\.$/u.test(s)))return punctuateList(text);
+  const groups=[];
+  for(let i=0;i<lines.length;){
+    const group=lines.slice(i,i+(lines.length-i<=6?6:4));
+    groups.push(group.map(s=>s.slice(0,-1)).join('; ')+'.');
+    i+=group.length;
+  }
+  return groups.join('\n');
+}
+
 export function forOutput(doc){
   if(doc.template!=='rpz')return doc;
   let appendix=0;
@@ -478,7 +492,7 @@ export function forOutput(doc){
       appendix++;
       return [{...b,title:heading.toUpperCase()}];
     }
-    if(isGlossary(b))return [{...b,blocks:b.blocks.map(x=>x.type==='text'?{...x,text:punctuateList(x.text)}:x)}];
+    if(isGlossary(b))return [{...b,blocks:b.blocks.map(x=>x.type==='text'?{...x,text:glossaryText(x.text)}:x)}];
     if(!isBibliography(b))return [b];
     let count=0;
     return [{...b,title:'Список использованных источников',blocks:b.blocks.map(x=>{

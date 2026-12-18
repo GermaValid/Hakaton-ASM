@@ -129,6 +129,7 @@ export function inspectLayout(doc,paper,bytes,result){
   const spec=iuProfile(doc.template);
   const count=spec?Number(paper.firstElementChild.dataset.pages):paper.querySelectorAll('.paper-page').length;
   result.summary=(spec?'До приложений':'В предпросмотре')+' — '+count+' стр. · DOCX — '+(bytes/1048576).toFixed(2)+' МБ';
+  if(doc.template==='rpz')checkCoursePages(paper,result);
   if(spec&&count<spec.min)result.issues.push({message:'До приложений нужно не менее '+spec.min+' страниц.',target:'editor'});
   if(bytes>20*1024*1024)result.issues.push({message:'DOCX больше 20 МБ. Уменьшите изображения.',target:'editor'});
 }
@@ -197,4 +198,43 @@ function inspectCourse(doc,report,fixes){
     nested.forEach(visit);
   }
   sections.forEach(visit);
+}
+
+function checkCoursePages(paper,result){
+  // Read the assembled pages, including generated headings, instead of trusting the input tree.
+  const order=[/^(реферат|аннотация)$/iu,/^(содержание|оглавление)$/iu,
+    /^(термины и )?определения$/iu,/^(перечень |список )?(обозначения|сокращения|сокращений|обозначений)/iu,
+    /^введение$/iu,/^заключение$/iu,/^список использованных источников$/iu,/^приложение\s/iu];
+  let rank=-1, refs=false, number=0, folder=null;
+  const seen=new Set(), headings=new Map();
+  const add=(id,message)=>result.issues.push({id,message,target:'editor'});
+  for(const [i,page] of Array.from(paper.querySelectorAll('.paper-page')).entries()){
+    for(const node of page.querySelectorAll('.print-section,.print-toc-title,.print-paragraph')){
+      const title=node.textContent.trim(), id=node.dataset.section;
+      if(node.matches('.print-paragraph')){
+        if(refs&&!node.matches('.print-paragraph-continuation')){
+          const prefix=/^(\d+)\.\s/u.exec(title);
+          if(Number(prefix?.[1])!==++number)add(refs,'Стр. '+(i+1)+'. Проверьте номер источника '+number+' в печатной версии.');
+        }
+        folder=null;
+        continue;
+      }
+      if(id)headings.set(id,i+1);
+      const n=order.findIndex(pattern=>pattern.test(title));
+      if(folder && node.dataset.level==='2' && node.previousElementSibling?.dataset.section===folder)
+        add(folder,'В печатной версии «Основная часть» оказалась пустым заголовком перед первой главой.');
+      folder=/^основная часть$/iu.test(title)?id:null;
+      refs=n===6?id:false;
+      if(n<0)continue;
+      if(n<rank||(n!==7&&seen.has(n)))add(id,'Стр. '+(i+1)+'. Проверьте порядок структурных элементов возле «'+title+'».');
+      seen.add(n);
+      rank=Math.max(rank,n);
+    }
+  }
+  for(const row of paper.querySelectorAll('.print-toc-row')){
+    const id=row.dataset.tocId;
+    if(headings.get(id)!==Number(row.lastChild.textContent))
+      add(id,'Номер страницы в содержании не совпадает с началом раздела «'+row.firstChild.textContent+'».');
+  }
+  result.summary+=' · Записей в списке — '+number;
 }
