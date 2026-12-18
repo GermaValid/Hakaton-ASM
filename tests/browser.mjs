@@ -149,7 +149,6 @@ try {
     [...broken.querySelectorAll('.print-paragraph')].find(p=>p.textContent.includes('Проверка источника')).textContent='Проверка источника.';
     inspectLayout(doc,broken,1024,review);
     for(const warning of ['порядок','номер источника','Номер страницы'])if(!review.issues.some(x=>x.message.includes(warning)))throw Error(warning);
-    const xml=new TextDecoder().decode(buildWord(root));
     if(!xml.includes('1. Проверка источника.')||!xml.includes('ПРИЛОЖЕНИЕ А')||xml.includes('ОСНОВНАЯ ЧАСТЬ')) throw Error('Coursework DOCX');
   })()`);
 
