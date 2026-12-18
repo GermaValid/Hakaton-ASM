@@ -571,7 +571,7 @@ function openAI(kind='rpz'){
   openDialog('Документ с помощью ИИ',`<div class="ai-flow">
     <label for="ai-template">1. Выберите шаблон</label>
     <select id="ai-template">${options}</select>
-    <p>Скопируйте запрос в чат и допишите задание. Шаблон уже включён в запрос.</p>
+    <p>Скопируйте запрос в чат и допишите задание. В запросе уже есть шаблон и правила оформления. Если чат выдаёт только текст, вставьте его ответ ниже.</p>
     <textarea readonly rows="3" aria-label="Запрос для ИИ" id="ai-prompt"></textarea>
     ${button('copy-ai','Скопировать запрос','file')}
     <label for="ai-reply">2. Вставьте ответ из чата</label>

@@ -28,6 +28,7 @@ try {
   assert.equal(responses.length,requests.length-1);
   assert.equal(responses[0].protocolVersion,'2025-06-18');
   assert.match(responses[0].instructions,/check_report/);
+  assert.match(responses[0].instructions,/Профиль РПЗ-3/);
   assert.deepEqual(responses[1].tools.map(t=>t.name),['get_template','check_report','render_report']);
   const data=i=>JSON.parse(responses[i].content[0].text);
   for(let i=2;i<9;i++){

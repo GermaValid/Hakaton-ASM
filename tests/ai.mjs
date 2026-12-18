@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {TEMPLATES} from '../model.mjs';
-import {aiPrompt,templateJSON,readReply} from '../ai.mjs';
+import {aiPrompt,templateJSON,readReply,courseRules} from '../ai.mjs';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 
 const guide=await readFile(new URL('../llms.txt',import.meta.url),'utf8');
@@ -15,9 +15,18 @@ for(const kind of Object.keys(TEMPLATES)){
   if(kind==='vkr')assert.equal(doc.blocks[1].role,'body');
   if(process.argv[2]){
     await mkdir(process.argv[2],{recursive:true});
+    await writeFile(process.argv[2]+"/"+kind+"-prompt.txt",aiPrompt(kind));
     await writeFile(process.argv[2]+'/'+kind+'.txt',JSON.stringify(JSON.parse(json),null,2)+'\n');
   }
 }
 assert.throws(()=>readReply('{"blocks":'));
 assert.throws(()=>readReply('{"template":"rpz","blocks":[]}'));
 assert.throws(()=>readReply('```json\n{}\n```\n```json\n{}\n```'));
+assert(guide.includes(courseRules));
+assert(guide.includes(templateJSON('rpz')));
+const prompt=aiPrompt('rpz');
+assert(prompt.includes(courseRules));
+const course=readReply(prompt.split('\nШаблон\n')[1].split('\n')[0]);
+assert.equal(course.blocks[0].title,'Реферат');
+assert.equal(course.blocks.find(b=>b.title==='Основная часть').blocks.length,4);
+assert(prompt.includes('report.list.json'));
