@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {pdfTitle, makeDocument} from '../model.mjs';
+const doc = makeDocument('rpz');
+assert.equal(pdfTitle(doc),'Курсовая работа');
+doc.meta.author = 'Коловатов Г. М.';
+assert.equal(pdfTitle(doc),'Курсовая работа — Коловатов Г. М');
+doc.meta.title = '  RC/LC: 200 кГц?  ';
+doc.meta.rpzType = 'thesis';
+assert.equal(pdfTitle(doc),'ВКР — RC LC 200 кГц — Коловатов Г. М');
+doc.template = 'manual';
+doc.meta.author = 'Иванов;\nПетров';
+assert.equal(pdfTitle(doc),'Методические указания — RC LC 200 кГц — Иванов, Петров');
+doc.template = 'vkr';
+doc.meta.title = 'Ё'.repeat(500);
+assert(Buffer.byteLength(pdfTitle(doc,'sheets')) <= 240);
+assert(pdfTitle(doc,'sheets').endsWith('… — Иванов, Петров — Графическая часть А3'));

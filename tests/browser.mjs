@@ -1,5 +1,6 @@
 import './norm.mjs';
 import './storage.mjs';
+import './pdf-title.mjs';
 import {testVR} from './vr.mjs';
 import './drag.mjs';
 import { formulaExamples } from '../formula.mjs';
@@ -303,9 +304,11 @@ try {
   await send('Emulation.setTouchEmulationEnabled', { enabled: false });
   await send('Emulation.clearDeviceMetricsOverride');
 
-  await evaluate('window.print = () => { window.__printed = true; }');
+  await evaluate('window.print = () => { window.__printed = document.title; }');
   await click('[data-action=pdf]');
   await waitFor(() => query('window.__printed'));
+  assert.equal(await query('window.__printed'),'Лабораторная работа — Исследование переходного процесса в RC-цепи');
+  assert.notEqual(await query('document.title'),await query('window.__printed'));
   await evaluate("document.title = 'LIST_BROWSER_HEADER'");
   const pdf = await send('Page.printToPDF', {
     preferCSSPageSize: true,
@@ -515,6 +518,28 @@ try {
   assert.equal(await query("document.querySelector('#document-title').textContent"),course.meta.title);
   await click('[data-action=norm-ai]');
   assert(await query("document.querySelector('#ai-prompt').value.includes('Заключение')"));
+  await click('dialog [data-action=close]');
+  const draftId = await query("localStorage.getItem('list:active')");
+  await click('[data-action=home]');
+  await click('#start-screen [data-action=documents]');
+  const draft = `[data-action=open-report][data-id="${draftId}"]`;
+  const trash = draft + ' + [data-action=delete-report]';
+  await waitFor(()=>query(`!!document.querySelector('${trash}')`));
+  const count = await query("document.querySelectorAll('.shelf-row').length");
+  await click(trash);
+  await click('dialog [data-action=documents]');
+  await waitFor(()=>query(`!!document.querySelector('${trash}')`));
+  await click(trash);
+  await click('[data-action=confirm-delete-report]');
+  await waitFor(()=>query(`document.querySelectorAll('.shelf-row').length === ${count-1} && !document.querySelector('${draft}')`));
+  assert.equal(await query("localStorage.getItem('list:active')"),null);
+  assert.equal(await query(`localStorage.getItem('list:section:${draftId}')`),null);
+  await send('Page.reload');
+  await waitFor(()=>query("document.readyState === 'complete' && !document.querySelector('#start-screen').hidden"));
+  await click('#start-screen [data-action=documents]');
+  await waitFor(()=>query("!!document.querySelector('.shelf-row')"));
+  assert.equal(await query(`!!document.querySelector('${draft}')`),false);
+  assert.equal(await query("document.querySelectorAll('.shelf-row').length"),count-1);
   console.log('Chrome passed: start screen, template picker, file import, notebook, sidebar, local draft restore, and PDF.');
 } finally {
   socket?.close();

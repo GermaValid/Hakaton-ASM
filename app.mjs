@@ -4,11 +4,11 @@ import { launchVR, showPanel } from './vr.mjs';
 import { renderDegree, inspectDegree } from './degree.mjs';
 import { buildWord } from './word.mjs';
 import { enableDrag } from './drag.mjs';
-import { isBodyFolder, TEMPLATES, makeDocument, makeBlock, readDocument, documentIndex, titleProfile } from './model.mjs';
+import { isBodyFolder, TEMPLATES, makeDocument, makeBlock, readDocument, documentIndex, titleProfile, pdfTitle } from './model.mjs';
 import { parseFormula, renderFormula, formulaVariables, formulaExamples } from './formula.mjs';
 import { buildLatexArchive } from './latex.mjs';
 import { makePaper, escapeHtml as esc, paragraphs } from './paper.mjs';
-import { getPreference, setPreference, getReport, listReports, putReport, newKey } from './storage.mjs';
+import { getPreference, setPreference, getReport, listReports, putReport, deleteReport, newKey } from './storage.mjs';
 import { icon } from './icons.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -710,11 +710,33 @@ function metadataDialog() {
 async function showDocuments() {
   const {reports,available} = await listReports();
   const warning = available ? '' : '<p role="alert">Хранилище браузера недоступно. Видны только изменения этой вкладки. Скачайте проект через «Экспорт» до её закрытия.</p>';
-  openDialog('Мои черновики', warning + (reports.length ? `<div class="shelf-list">${reports.map(record =>
-    `<button class="shelf-item" type="button" data-action="open-report" data-id="${esc(record.key)}">
-      <span class="template-icon">${icon(TEMPLATES[record.doc.template]?.icon || 'file')}</span><span><strong>${esc(record.doc.meta.title || 'Без названия')}</strong><small>${esc(TEMPLATES[record.doc.template]?.short || '')}</small></span>${icon('chevron')}
-    </button>`).join('')}</div>` : available ? '<p>В этом профиле браузера ещё нет черновиков.</p>' : ''),
-  `${button('import', 'Открыть файл', 'upload')}${button('new', 'Новый отчёт', 'plus')}`);
+  const dates = new Intl.DateTimeFormat('ru-RU', {dateStyle:'short', timeStyle:'short'});
+  const rows = reports.map(record => {
+    const title = record.doc.meta.title.trim() || 'Без названия';
+    const details = [TEMPLATES[record.doc.template]?.short, record.doc.meta.author,
+      record.updated && dates.format(record.updated)].filter(Boolean).join(' · ');
+    return `<div class="shelf-row">
+      <button class="shelf-item" type="button" data-action="open-report" data-id="${esc(record.key)}">
+        <span class="template-icon">${icon(TEMPLATES[record.doc.template]?.icon || 'file')}</span>
+        <span><strong>${esc(title)}</strong><small>${esc(details)}</small></span>${icon('chevron')}
+      </button>
+      ${iconButton('delete-report', 'Удалить черновик «' + title + '»', 'trash')}
+    </div>`;
+  }).join('');
+  openDialog('Мои черновики', warning + (rows ? `<div class="shelf-list">${rows}</div>` :
+    available ? '<p>В этом профиле браузера ещё нет черновиков.</p>' : ''),
+    `${button('import', 'Открыть файл', 'upload')}${button('new', 'Новый отчёт', 'plus')}`);
+}
+
+function confirmDeleteReport(target) {
+  const item = target.closest('.shelf-row').querySelector('.shelf-item');
+  const id = item.dataset.id;
+  openDialog('Удалить черновик?', `<p class="draft-name"><strong>${esc(item.querySelector('strong').textContent)}</strong><br>
+    ${esc(item.querySelector('small').textContent)}</p>
+    <p>Черновик исчезнет из этого браузера без возможности восстановления. Скачанные файлы останутся.</p>
+    <p role="alert" hidden></p>`,
+    button('documents', 'Отмена', 'x') + button('confirm-delete-report', 'Удалить', 'trash', `data-id="${esc(id)}"`));
+  dialog.querySelector('[data-action=documents]').focus();
 }
 
 function formulaHelp(article, mode, open) {
@@ -760,7 +782,7 @@ async function print(part='all') {
     }
     printRoot.replaceChildren(pages);
     const previousTitle = document.title;
-    document.title = doc.meta.title.trim() || 'Отчёт';
+    document.title = pdfTitle(doc, part);
     try {
       window.print();
     } finally {
@@ -976,7 +998,7 @@ document.addEventListener('click', async event => {
     goHome();
     return;
   }
-  if (!doc && !['new', 'documents', 'close', 'template', 'demo', 'open-report', 'import', 'theme'].includes(action)) return;
+  if (!doc && !['new', 'documents', 'close', 'template', 'demo', 'open-report', 'delete-report', 'confirm-delete-report', 'import', 'theme'].includes(action)) return;
   const result = doc && locate(target.closest('[data-block]')?.dataset.block);
   const block = result?.block;
   try {
@@ -1004,6 +1026,21 @@ document.addEventListener('click', async event => {
         const next = makeDocument(demo ? 'lab' : target.dataset.template, demo);
         if (dialog.open) dialog.close();
         updateDocument(next);
+        break;
+      }
+      case 'delete-report': confirmDeleteReport(target); break;
+      case 'confirm-delete-report': {
+        target.disabled = true;
+        try {
+          await deleteReport(target.dataset.id);
+        } catch {
+          target.disabled = false;
+          const error = dialog.querySelector('[role=alert]');
+          error.textContent = 'Не удалось удалить черновик. Попробуйте ещё раз.';
+          error.hidden = false;
+          break;
+        }
+        if (dialog.open && target.isConnected) await showDocuments();
         break;
       }
       case 'open-report': {

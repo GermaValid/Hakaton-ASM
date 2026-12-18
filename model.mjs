@@ -512,3 +512,35 @@ export function forOutput(doc){
   if(abstract>0)blocks.unshift(...blocks.splice(abstract,1));
   return {...doc,blocks};
 }
+
+// Browser print dialogs use the page title as the suggested PDF basename.
+export function pdfTitle({template, meta}, part = 'all') {
+  const type = template === 'rpz'
+    ? (meta.rpzType === 'thesis' ? 'ВКР' : 'Курсовая работа')
+    : TEMPLATES[template]?.name.replace(' · ИУ3', '');
+  const suffix = {body:'РПЗ', sheets:'Графическая часть А3'}[part];
+  const clean = value => (value || '').replace(/[<>:"/\\|?*\x00-\x1f]+/g, ' ')
+    .replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+  const authors = (meta.author || '').split(/[,;\r\n]+/).map(s => s.trim()).filter(Boolean).join(', ');
+  const fields = [type, meta.title, authors, suffix].map(clean).filter(Boolean);
+  if (!fields.length) return 'Документ';
+  // Reserve space for every field and the extension on UTF-8 filesystems.
+  const encoder = new TextEncoder();
+  const bytes = s => encoder.encode(s).length;
+  const separator = ' — ';
+  let remaining = 240 - (fields.length - 1) * bytes(separator);
+  const order = fields.map((_, i) => i).sort((a,b) => bytes(fields[a]) - bytes(fields[b]));
+  order.forEach((i, n) => {
+    const budget = Math.floor(remaining / (order.length - n));
+    if (bytes(fields[i]) > budget) {
+      let prefix = '';
+      for (const char of fields[i]) {
+        if (bytes(prefix + char + '…') > budget) break;
+        prefix += char;
+      }
+      fields[i] = prefix.trimEnd() + '…';
+    }
+    remaining -= bytes(fields[i]);
+  });
+  return fields.join(separator);
+}

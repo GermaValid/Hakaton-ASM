@@ -650,3 +650,9 @@ dialog.vr-panel {
     .start-note {font-size:13px}
   }
 }
+
+.shelf-row { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:center; gap:6px; }
+.shelf-row [data-action="delete-report"] { width:44px; min-height:44px; color:var(--muted); }
+.shelf-row [data-action="delete-report"]:is(:hover,:focus-visible),
+.modal-footer [data-action="confirm-delete-report"] { color:var(--error); background:color-mix(in srgb,var(--error) 10%,var(--surface)); }
+.draft-name { overflow-wrap:anywhere; }

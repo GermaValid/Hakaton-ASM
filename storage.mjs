@@ -61,3 +61,15 @@ export async function putReport(key, doc) {
 export function newKey() {
   return globalThis.crypto?.randomUUID?.() || `report-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
+
+export async function deleteReport(id) {
+  // A failed transaction must leave the in-memory copy recoverable.
+  if (await database) await transaction('readwrite', store => store.delete(id));
+  memory.delete(id);
+  try {
+    localStorage.removeItem('list:section:' + id);
+    if (getPreference('active') === id) localStorage.removeItem('list:active');
+  } catch {
+    // Preferences may be blocked independently of IndexedDB.
+  }
+}
