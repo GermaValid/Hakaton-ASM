@@ -595,9 +595,7 @@ dialog.vr-panel {
   .start-links svg {width:22px;height:22px}
   .start-note {font-size:14px;color:var(--muted);margin:0 4px}
   .workspace-bar,.notebook-block {border-radius:16px}
-  .workspace-bar {padding:6px 9px}
   .workspace-bar .btn,.topbar .btn,.view-switch button {border-radius:999px}
-  .workspace-bar .btn-icon {min-width:32px;min-height:32px}
   .template-card {border-radius:20px}
   @media(max-width:1023px){
     .start-header {min-height:82px}
