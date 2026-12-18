@@ -91,6 +91,7 @@ try {
   await click('#authors-link');
   await waitFor(()=>query("document.querySelector('#authors')?.hidden===false"));
   assert.equal(await query("document.querySelectorAll('#authors article').length"),5);
+  assert.equal(await query("document.querySelectorAll('#authors img').length"),4);
   await waitFor(()=>query("Array.from(document.querySelectorAll('#authors img')).every(i=>i.naturalWidth>0)"));
   await evaluate("window.scrollTo({top:900,behavior:'instant'})");
   await waitFor(()=>query("!document.querySelector('#back-top').hidden"));

@@ -552,7 +552,6 @@ dialog.vr-panel {
 #authors article:nth-of-type(odd) {flex-direction:row-reverse}
 .portrait {width:31%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:16%;flex:none;display:grid;place-items:center;font-size:clamp(42px,8vw,82px);font-weight:650}
 .ai-avatar {background:radial-gradient(ellipse at 82% 8%,#91ead9,transparent 58%),linear-gradient(140deg,#4361eb,#20204c);color:white}
-.initials {background:var(--blue-soft);color:var(--blue)}
 #authors article div {flex:1}
 #authors h2 {max-width:18em;font-size:clamp(21px,3vw,30px);letter-spacing:-.025em;line-height:1.15;margin:0 0 12px;text-wrap:balance}
 #authors strong {color:var(--blue);font-size:15px}
