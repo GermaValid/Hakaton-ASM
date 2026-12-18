@@ -409,7 +409,8 @@ export function showPanel(api) {
       }
       scene=winterScene(gl);
     }
-    const w=Math.min(1800,innerWidth),h=Math.round(w*innerHeight/innerWidth);
+    const scale=Math.min(devicePixelRatio,3200/innerWidth,3200/innerHeight);
+    const w=Math.round(scale*innerWidth),h=Math.round(scale*innerHeight);
     if(world.width!==w || world.height!==h){world.width=w;world.height=h;}
     gl.viewport(0,0,w,h);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);

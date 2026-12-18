@@ -64,6 +64,12 @@ export async function testVR(query,click) {
       constructor(s,gl){ this.framebuffer=null;session.gl=gl; }
       getViewport(eye){session.views++;return {x:eye.x,y:0,width:150,height:150}}
     };
+    const upload=WebGLRenderingContext.prototype.texSubImage2D;
+    session.tiles=[];session.restoreUpload=()=>{WebGLRenderingContext.prototype.texSubImage2D=upload;};
+    WebGLRenderingContext.prototype.texSubImage2D=function(...args){
+      if(this===session.gl && args[4]===1408 && args[5]===1024)session.tiles.push(args.slice(2,4));
+      return upload.apply(this,args);
+    };
     WebGLRenderingContext.prototype.makeXRCompatible=async()=>{};
   })()`);
   await click('.top-actions [data-action=vr]');
@@ -99,11 +105,12 @@ export async function testVR(query,click) {
       await new Promise(resolve=>setTimeout(resolve,35));
       testSession.tick();
       frames=[measure(0),measure(150)];
-      if(frames.every(f=>f.colors>3000))break;
+      if(testSession.tiles.length===4 && frames.every(f=>f.colors>3000))break;
     }
     testSession.button(5);
     return {frames,restored:[measure(0),measure(150)]};
   })()`);
+  assert.deepEqual(await query('testSession.tiles'),[[0,0],[1408,0],[0,1024],[1408,1024]]);
   for(const eye of eyes.frames){
     assert(eye.lit>18000 && eye.colors>3000,'Missing panorama '+JSON.stringify(eyes));
   }
@@ -116,7 +123,7 @@ export async function testVR(query,click) {
   assert.equal(await query("document.querySelector('#document-title').textContent"),title);
   await query("testSession.press(1400,50)");
   assert(await query('testSession.ended && testSession.gl.getError()===0'));
-  await query('delete navigator.xr');
+  await query('testSession.restoreUpload();delete navigator.xr');
   await click('.top-actions [data-action=vr]');
   await click('[data-action=vr-demo]');
   assert(await query("document.querySelector('.vr-panel canvas').width===1600"));

@@ -101,10 +101,10 @@ jobs:
           mkdir -p dist
           node tests/ai.mjs dist/templates
           cp -r authors dist/
-          cp winter.webp llms.txt "$RUNNER_TEMP/list-mcp.mjs" index.html favicon.svg styles.css print.css ./*.mjs dist/
+          cp winter*.webp llms.txt "$RUNNER_TEMP/list-mcp.mjs" index.html favicon.svg styles.css print.css ./*.mjs dist/
           # Keep CSS and the complete module graph on one revision across Pages updates.
           mkdir -p "dist/assets/$GITHUB_SHA"
-          cp winter.webp styles.css print.css ./*.mjs "dist/assets/$GITHUB_SHA/"
+          cp winter*.webp styles.css print.css ./*.mjs "dist/assets/$GITHUB_SHA/"
           sed -i -E "s#(src|href)=\"\./(app.mjs|styles.css|print.css)\"#\1=\"./assets/$GITHUB_SHA/\2\"#g" dist/index.html
           test "$(grep -c "assets/$GITHUB_SHA/" dist/index.html)" = 3
           touch dist/.nojekyll
