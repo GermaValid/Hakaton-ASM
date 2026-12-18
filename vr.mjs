@@ -1,5 +1,7 @@
 import { W,H,immerse } from './xr.mjs';
-import { TEMPLATES, makeDocument } from './model.mjs';
+import { getPreference,setPreference,listReports,getReport } from './storage.mjs';
+import {winterScene} from './winter.mjs';
+import { TEMPLATES, makeDocument, readDocument } from './model.mjs';
 
 const keyboards = [
   ['йцукенгшщзхъ','фывапролджэё','ячсмитьбю.,?'],
@@ -14,6 +16,8 @@ export function notebook(api,exit) {
   canvas.height=H;
   const c=canvas.getContext('2d',{alpha:false});
   let dirty=true, targets=[], page=0, offset=0, limit=0, mode=api.doc?'read':'start';
+  let cold=getPreference('winter')==='on', looking=false, menuPage=0;
+  let entries=[], heading='', parent='read', task=0;
   let edit=null, lang=0, caps=false, image, cell=0, closed=false;
   const events=new AbortController();
   const refresh=()=>{ dirty=true; };
@@ -36,7 +40,7 @@ export function notebook(api,exit) {
     reveal();
   }
   function begin(obj,key,label) {
-    edit={obj,key,label,value:obj[key]||'',cursor:Array.from(obj[key]||'').length};
+    edit={from:mode,obj,key,label,value:obj[key]||'',cursor:Array.from(obj[key]||'').length};
     mode='edit';
     refresh();
   }
@@ -56,7 +60,10 @@ export function notebook(api,exit) {
   }
   function command(action) {
     refresh();
+    if (looking) {looking=false;return;}
     if (action==='back') {
+      if(edit){mode=edit.from;edit=null;return;}
+      if(mode==='menu'){ task++;mode=parent;return; }
       if (mode==='start'||mode==='read') return exit();
       edit=null;
       mode='read';
@@ -66,11 +73,13 @@ export function notebook(api,exit) {
       if (action==='accept') {
         edit.obj[edit.key]=edit.value;
         api.changed();
+        mode=edit.from;
         edit=null;
-        mode='read';
+        if(mode==='menu') metadata();
       } else if (action==='left'||action==='right') type(action==='left'?'ArrowLeft':'ArrowRight');
       return;
     }
+    if(mode==='menu' && ['previous','next'].includes(action)) return scroll(action==='next'?1:-1);
     if (mode!=='read') return;
     const b=current();
     if (action==='accept' && b) begin(b,fields[b.type],api.types[b.type]);
@@ -78,6 +87,12 @@ export function notebook(api,exit) {
     if (action==='previous'||action==='next') select(api.blocks()[selected()+(action==='next'?1:-1)]);
   }
   function scroll(delta,left) {
+    if(looking)return;
+    if(mode==='menu'){
+      menuPage=clamp(menuPage+delta,Math.max(0,Math.ceil(entries.length/6)-1));
+      refresh();
+      return;
+    }
     if (edit) return type(delta<0?'ArrowLeft':'ArrowRight');
     if (mode!=='read') return;
     if (left) command(delta<0?'previous':'next');
@@ -164,7 +179,81 @@ export function notebook(api,exit) {
         reveal();
       },key==='demo',115);
     }
-    text('Чтобы продолжить черновик, откройте его в браузере и нажмите VR.',55,844,1500);
+    btn('Мои черновики',55,799,730,drafts,true);
+  }
+  function menu(title,items) {
+    parent=api.doc?'read':'start';
+    mode='menu';
+    heading=title;
+    menuPage=0;
+    entries=items;
+    refresh();
+    return ++task;
+  }
+  async function drafts(){
+    const token=menu('Открываю черновики…',[]);
+    const {reports,available}=await listReports();
+    if(closed || token!==task)return;
+    menu(reports.length?'Мои черновики':available?'Черновиков пока нет':'Хранилище недоступно',
+      reports.map(({key,doc,updated})=>({
+        label:[doc.meta.title || 'Без названия',doc.meta.author].filter(Boolean).join(' · '),
+        detail:TEMPLATES[doc.template].name+'   ·   '+new Date(updated).toLocaleString('ru-RU'),
+        run:async()=>{
+          if(key===api.key)return reveal();
+          const token=menu('Открываю документ…',[]);
+          try {
+            const saved=await getReport(key);
+            if(closed || task!==token)return;
+            api.open(readDocument(saved.doc),key,getPreference('section:'+key));
+            reveal();
+          }catch{if(!closed && task===token)menu('Не удалось открыть документ',[]);}
+        }
+      })));
+  }
+  function metadata(){
+    const meta=api.doc.meta;
+    const names={title:'Тема',author:'Автор',group:'Группа',supervisor:'Руководитель',
+      course:'Дисциплина',year:'Год',faculty:'Факультет',department:'Кафедра',
+      city:'Город',consultant:'Консультант',reviewer:'Нормоконтролёр'};
+    if(['hw','lab'].includes(api.doc.template))Object.assign(names,{number:'Номер работы',variant:'Вариант'});
+    const items=Object.entries(names).map(([key,label])=>({label,detail:meta[key]||'Заполнить',run:()=>begin(meta,key,label)}));
+    if(api.doc.template==='rpz')items.splice(2,0,{label:'Вид РПЗ · переключить',
+      detail:meta.rpzType==='thesis'?'ВКР':'Курсовая работа',run:()=>{
+        meta.rpzType=meta.rpzType==='thesis'?'coursework':'thesis';api.changed();metadata();
+      }});
+    menu('Титульный лист',items);
+  }
+  async function check(){
+    const token=menu('Проверяю документ…',[]);
+    try {
+      const issues=await api.check();
+      if(closed || token!==task)return;
+      const blocks=new Map(api.blocks().map(b=>[b.id,b]));
+      menu(issues.length?'Нормоконтроль · '+issues.length:'По проверенным правилам замечаний нет',
+        issues.map(issue=>{
+          const block=blocks.get(issue.id);
+          const meta=issue.target==='meta';
+          return {label:issue.message,detail:block?'Перейти · '+(block.title||api.types[block.type]):
+            meta?'Открыть титульный лист':'Проверьте в основном редакторе',
+            run:()=>block?select(block):meta?metadata():undefined};
+        }));
+    }catch{if(!closed && task===token)menu('Ошибка проверки документа',[]);}
+  }
+  function showMenu(){
+    text(heading,45,145,1160,34);
+    btn('B   Назад',1300,110,255,()=>command('back'));
+    entries.slice(menuPage*6,menuPage*6+6).forEach(({label,detail,run},i)=>{
+      const y=198+94*i;
+      box(45,y,1510,85,'#203653');
+      text(label,73,y+26,1450,27);
+      text(detail,73,y+60,1450,23,'#a8cdff');
+      targets.push({x:45,y,w:1510,h:85,fn:run});
+    });
+    if(entries.length>6){
+      btn('↑',45,780,200,()=>scroll(-1));
+      text('Страница '+(menuPage+1)+' / '+Math.ceil(entries.length/6),800,812,500,28,'#edf4ff',true);
+      btn('↓',1355,780,200,()=>scroll(1));
+    }
   }
   function tools() {
     const b=current();
@@ -182,7 +271,7 @@ export function notebook(api,exit) {
     btn('B   Назад',1300,130,255,()=>command('back'));
   }
   function content(b) {
-    let count=11;
+    let count=10;
     const rows=lines(b[fields[b.type]] || (b.type==='figure'?'Без подписи':'Нажмите A для изменения'),930,32);
     let y=245;
     if(b.src) {
@@ -213,7 +302,7 @@ export function notebook(api,exit) {
     limit=Math.max(0,rows.length-count);
     offset=clamp(offset,limit);
     rows.slice(offset,offset+count).forEach((s,i)=>text(s,590,y+42*i,940,32));
-    if(limit) text((offset+1)+'–'+(offset+count)+' / '+rows.length,590,708,450,24,'#9cc9ff');
+    if(limit) text((offset+1)+'–'+(offset+count)+' / '+rows.length,858,166,180,22,'#9cc9ff');
   }
   function read() {
     const list=api.blocks(), b=current();
@@ -227,8 +316,11 @@ export function notebook(api,exit) {
     });
     box(540,112,1028,640,'#142339');
     btn('X   Добавить',575,775,265,()=>command('add'),true);
+    btn('Титульник',575,669,224,metadata);
+    btn('Нормоконтроль',815,669,310,check);
+    text(api.status.lastElementChild.textContent,1140,704,398,23,'#a9d8d1');
     if(!b) return text('Выберите блок слева',595,320,900,36);
-    text(api.types[b.type]+' '+api.label(b),590,165,435,35,'#93c4ff');
+    text(api.types[b.type]+' '+api.label(b),590,165,260,32,'#93c4ff');
     btn('A   Изменить',1050,133,275,()=>command('accept'),true);
     btn('Удалить',1340,133,200,()=>mode='delete');
     content(b);
@@ -243,19 +335,25 @@ export function notebook(api,exit) {
     targets=[];
     c.fillStyle='#0a1322';
     c.fillRect(0,0,W,H);
-    text('Лист   /   VR',34,51,200,32,'#80baff');
-    if(api.doc && mode==='read') btn(api.doc.meta.title||'Тема работы',248,18,751,()=>begin(api.doc.meta,'title','Тема работы'));
-    if(api.doc) text(api.status.lastElementChild.textContent,1025,52,300,23,'#a9d8d1');
+    if(mode==='read')btn('Черновики',32,18,200,drafts);
+    else text('Лист   /   VR',34,51,200,32,'#80baff');
+    if(api.doc && mode==='read') btn(api.doc.meta.title||'Тема работы',248,18,480,()=>begin(api.doc.meta,'title','Тема работы'));
+    btn('Холодная погода '+(cold?'✓':'○'),744,18,337,()=>{
+      cold=!cold;setPreference('winter',cold?'on':'off');
+    },cold);
+    if(cold)btn('Осмотреться',1096,18,228,()=>looking=true);
     btn(edit?'Назад':'Выйти',1340,18,225,edit?()=>command('back'):exit);
     if(edit) keyboard();
     else if(mode==='start') start();
     else if(mode==='read') read();
+    else if(mode==='menu') showMenu();
     else tools();
-    text('Курок — выбор     •     Стики — блоки / текст     •     Нажатие стиков — назад / вперёд     •     B — назад',32,888,1536,25,'#adc4df');
+    if(cold) text('Осмотреться — скрыть панель     •     Курок или B — вернуть панель     •     Медведи слева на льду',32,888,1536,25,'#adc4df');
+    else text('Курок — выбор     •     Стики — блоки / текст     •     Нажатие стиков — назад / вперёд     •     B — назад',32,888,1536,25,'#adc4df');
     text('Боковая кнопка — перемещение панели     •     Стик вбок — размер или курсор     •     Y — по центру',32,928,1536,25,'#adc4df');
     return canvas;
   }
-  return {paint,command,scroll,get typing(){return !!edit;},
+  return {paint,command,scroll,get cold(){return cold;},get looking(){return looking;},get typing(){return !!edit;},
     press(x,y){
       if(closed || dirty) paint();
       const t=targets.find(t=>x>=t.x&&x<t.x+t.w&&y>=t.y&&y<t.y+t.h);
@@ -280,14 +378,58 @@ export function showPanel(api) {
   const canvas=ui.paint();
   host.append(canvas);
   host.showModal();
-  let frame;
-  function tick() {
+  let frame, scene, gl, yaw=-.55, pitch=-.08, drag, last=-Infinity;
+  const world=document.createElement('canvas');
+  world.className='winter-preview';
+  world.hidden=true;
+  const hint=document.createElement('button');
+  hint.type='button';
+  hint.className='btn btn-primary';
+  hint.textContent='Вернуть панель';
+  hint.hidden=true;
+  host.append(world,hint);
+  hint.onclick=()=>ui.command('back');
+  world.onpointerdown=e=>{
+    world.setPointerCapture(e.pointerId);
+    drag={x:e.clientX,y:e.clientY,yaw,pitch};
+  };
+  world.onpointerup=world.onpointercancel=()=>drag=null;
+  world.onpointermove=e=>{
+    if(!drag)return;
+    yaw=drag.yaw+(drag.x-e.clientX)*.004;
+    pitch=Math.max(-1.35,Math.min(1.35,drag.pitch+(e.clientY-drag.y)*.004));
+  };
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  function landscape(t){
+    if(!gl){
+      gl=world.getContext('webgl',{alpha:false});
+      if(!gl){
+        world.style.background="center / cover url("+new URL('./winter.webp',import.meta.url).href+")";
+        return;
+      }
+      scene=winterScene(gl);
+    }
+    const w=Math.min(1800,innerWidth),h=Math.round(w*innerHeight/innerWidth);
+    if(world.width!==w || world.height!==h){world.width=w;world.height=h;}
+    gl.viewport(0,0,w,h);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);
+    scene.draw([1.45*h/w,0,0,0, 0,1.45,0,0, 0,0,-1.002,-1, 0,0,-.2,0],
+      [c,-s*b,-s*a,0, 0,a,-b,0, s,c*b,c*a,0, 0,0,0,1],[0,-1.55,0],reduced.matches?0:t/1000);
+  }
+  function tick(t=0) {
     ui.paint();
+    host.classList.toggle('winter',ui.cold);
+    canvas.hidden=ui.looking;
+    hint.hidden=!ui.looking;
+    world.hidden=!ui.cold;
+    if(ui.cold && t-last>=32){landscape(t);last=t;}
     frame=requestAnimationFrame(tick);
   }
   tick();
   host.addEventListener('close',()=>{
     cancelAnimationFrame(frame);
+    scene?.dispose();
     ui.dispose();
     host.remove();
   },{once:true});

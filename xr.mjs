@@ -1,3 +1,4 @@
+import {winterScene} from './winter.mjs';
 // Both rendering and picking use the same local-space basis, in metres.
 export const W = 1600, H = 960;
 export function anchor(m) {
@@ -85,11 +86,28 @@ function renderer(gl) {
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   for (const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
   gl.clearColor(.027,.047,.095,1);
+  let scene, base;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   return {
-    draw(layer,pose,p,dots,canvas) {
+    draw(layer,pose,p,dots,canvas,ui,time) {
       gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if(ui.cold) {
+        scene ||= winterScene(gl);
+        const m=pose.transform.matrix;
+        base ||= [m[12],m[13]-1.55,m[14]];
+        for (const eye of pose.views) {
+          const v=layer.getViewport(eye);
+          gl.viewport(v.x,v.y,v.width,v.height);
+          scene.draw(eye.projectionMatrix,eye.transform.inverse.matrix,base,reduced.matches?0:time/1000);
+        }
+      } else base=null;
+      gl.useProgram(program);
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.enableVertexAttribArray(pos);
+      gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
       if (canvas) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
+      if(ui.looking) return;
       gl.uniform3fv(center,p.center);
       gl.uniform3f(right,p.z*p.width/2,0,-p.x*p.width/2);
       gl.uniform2fv(leftDot,dots.left || [-50,-50]);
@@ -102,7 +120,7 @@ function renderer(gl) {
         gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       }
     },
-    dispose(){ gl.deleteTexture(texture); gl.deleteBuffer(buffer); gl.deleteProgram(program); }
+    dispose(){ scene?.dispose(); gl.deleteTexture(texture); gl.deleteBuffer(buffer); gl.deleteProgram(program); }
   };
 }
 
@@ -140,6 +158,7 @@ export async function immerse(createUI, fail) {
     on(session,'selectstart',e=>{
       const m=ray(e.frame,e.inputSource);
       const point=panel && m && hit(panel,m);
+      if(ui.looking) { ui.command('back');center();return; }
       if (point && !grip) ui.press(...point);
     });
     on(session,'squeezestart',e=>{
@@ -150,7 +169,8 @@ export async function immerse(createUI, fail) {
     on(session,'inputsourceschange',e=>{ if (grip && Array.from(e.removed).includes(grip.src)) grip=null; });
     const input={
       command(action){
-        if (action==='center') center();
+        if (ui.looking) {ui.command('back');center();}
+        else if (action==='center') center();
         else if (panel && !ui.typing && ['left','right'].includes(action))
           panel.width=Math.max(1.2,Math.min(3,panel.width+(action==='right'?.1:-.1)));
         else ui.command(action);
@@ -174,7 +194,7 @@ export async function immerse(createUI, fail) {
             if (grip?.src===src) panel.center=grip.origin.map((v,i)=>v+m[12+i]-grip.start[i]);
             dots[src.handedness==='left'?'left':'right']=hit(panel,m);
           }
-          gpu.draw(layer,pose,panel,dots,ui.paint());
+          gpu.draw(layer,pose,panel,dots,ui.paint(),ui,time);
         }
         session.requestAnimationFrame(frame);
       } catch(error) { exit(); fail(error); }

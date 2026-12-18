@@ -946,7 +946,20 @@ document.addEventListener('click', async event => {
     if (dialog.open) dialog.close();
     const api = {
       get doc() { return doc; },
-      status, types, open: updateDocument, select: selectBlock, blocks: allBlocks,
+      status, types, open: updateDocument,
+      get key(){return key;},
+      async check(){
+        const result=inspect(doc);
+        try {
+          validateFormulas();
+          const paper=await getPaper();
+          inspectLayout(doc,paper,buildWord(paper).length,result);
+        } catch(error) {
+          result.issues.push({message:'Ошибка вёрстки. '+error.message});
+        }
+        return result.issues;
+      },
+      select: selectBlock, blocks: allBlocks,
       current: () => locate(active), label: b => index.labels.get(b.id) || '',
       canNest: () => containingSection(locate(active))?.level < 4,
       changed: () => changed(),

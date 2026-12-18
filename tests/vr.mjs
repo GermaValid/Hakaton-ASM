@@ -71,11 +71,19 @@ export async function testVR(query,click) {
     await query(`testSession.press(${x},${y});testSession.button(${button})`);
     assert.equal(await query("document.querySelector('#document-title').textContent"),expected);
   }
+  await query("testSession.press(910,50)");
+  assert.equal(await query("localStorage.getItem('list:winter')"),'on');
+  await query("(async()=>{const image=new Image();image.src='./winter.webp';await image.decode()})()");
+  await query("testSession.press(1180,50);testSession.tick();testSession.button(5)");
+  assert(await query("!testSession.ended && testSession.gl.getError()===0"));
+  await query("testSession.press(670,700);testSession.press(430,230);testSession.button(5);testSession.button(5)");
+  assert.equal(await query("document.querySelector('#document-title').textContent"),title);
   await query("testSession.press(1400,50)");
   assert(await query('testSession.ended && testSession.gl.getError()===0'));
   await query('delete navigator.xr');
   await click('.top-actions [data-action=vr]');
   await click('[data-action=vr-demo]');
   assert(await query("document.querySelector('.vr-panel canvas').width===1600"));
+  assert(await query("!!document.querySelector('.vr-panel.winter .winter-preview:not([hidden])')"));
   await query("document.querySelector('.vr-panel').close()");
 }

@@ -656,3 +656,10 @@ dialog.vr-panel {
 .shelf-row [data-action="delete-report"]:is(:hover,:focus-visible),
 .modal-footer [data-action="confirm-delete-report"] { color:var(--error); background:color-mix(in srgb,var(--error) 10%,var(--surface)); }
 .draft-name { overflow-wrap:anywhere; }
+
+dialog.vr-panel.winter {width:100vw;height:100dvh;max-height:none;margin:0}
+.vr-panel.winter[open] {display:grid;place-items:center}
+.vr-panel .winter-preview {position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.vr-panel canvas[hidden],.vr-panel button[hidden] {display:none}
+.vr-panel.winter canvas:first-child {position:relative;z-index:1;width:min(78vw,126dvh,1600px);border-radius:16px;box-shadow:0 12px 50px #07162f66}
+.vr-panel.winter button {position:absolute;bottom:6%;z-index:1}

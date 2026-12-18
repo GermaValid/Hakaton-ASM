@@ -116,7 +116,7 @@ export function buildWord(paper) {
         body+=para(field+run(node.firstChild.textContent)+tab+run(node.lastChild.textContent),{align:'left',first:(node.dataset.level-1)*250,tabs:'<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9600"/></w:tabs>'});
       }else if(node.matches('.print-section')){
         const level=Number(node.dataset.level||1);
-        body+=p(level===1?value.toUpperCase():value,{style:node.dataset.level?'Heading'+level:'',size:32,bold:true,align:level===1?'center':'both',first:level===1?0:709,br:!first&&level<=2,after:360,keep:true});
+        body+=p(level===1?value.toUpperCase():value,{style:node.dataset.level && !node.dataset.front?'Heading'+level:'',size:32,bold:true,align:level===1?'center':'both',first:level===1?0:709,br:!first&&level<=2,after:360,keep:true});
       }else if(node.matches('.print-figure')){
         const img=node.querySelector('img');
         if(img)body+=para(picture(img,169,108),{align:'center',spacing:240,keep:true});

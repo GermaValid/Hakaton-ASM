@@ -482,6 +482,17 @@ export function glossaryText(text){
   return groups.join('\n');
 }
 
+// Front matter stays editable and numbered but is outside the contents.
+export function splitFrontMatter(blocks) {
+  const front = [], body = [];
+  for (const block of blocks) {
+    const abstract = block.type === 'section' && block.level === 1 &&
+      /^(реферат|аннотация)$/iu.test(block.title.trim());
+    (abstract ? front : body).push(block);
+  }
+  return {front, body};
+}
+
 export function forOutput(doc){
   if(doc.template!=='rpz')return doc;
   let appendix=0;

@@ -1,6 +1,6 @@
 import { escapeLatexText, parseFormula } from "./formula.mjs";
 
-import { forOutput, documentIndex, titleProfile } from "./model.mjs";
+import { splitFrontMatter, forOutput, documentIndex, titleProfile } from "./model.mjs";
 
 const line = value => escapeLatexText(String(value ?? "").trim().replace(/\s+/gu, " "));
 
@@ -82,9 +82,7 @@ ${profile.authors.length ? String.raw`${profile.authorLabel}\par ${profile.autho
 \vfill
 ${date} г.
 \end{titlepage}
-\setcounter{page}{2}
-\maketableofcontents
-\clearpage`;
+\setcounter{page}{2}`;
   }
 
   let macro;
@@ -107,9 +105,7 @@ ${date} г.
   return String.raw`\newcommand{\ListTitleDate}{${date} г.}
 \patchcmd{${command}}{{\the\year} г.}{\ListTitleDate}{}{}
 ${command}
-  ${fields.map(field => "{" + field + "}").join("\n  ")}
-\maketableofcontents
-\clearpage`;
+  ${fields.map(field => "{" + field + "}").join("\n  ")}`;
 }
 
 function figureSource(block, assets) {
@@ -239,11 +235,13 @@ export function buildLatex(doc) {
   const { labels } = documentIndex(doc);
   let followsStructuralHeading = false;
 
-  function appendBlocks(blocks) {
+  function appendBlocks(blocks, frontMatter = false) {
     for (const block of blocks) {
       if (block.type === "section") {
         const name = line(block.title) || "Раздел";
-        if (block.level === 1) {
+        if (frontMatter) {
+          pieces.push(String.raw`\chapter*{\MakeUppercase{${name}}}`);
+        } else if (block.level === 1) {
           pieces.push(String.raw`\chapter*{\MakeUppercase{${name}}}
 \phantomsection
 \addcontentsline{toc}{rootsection}{${name}}`);
@@ -253,7 +251,7 @@ export function buildLatex(doc) {
           if (command) pieces.push(`\\${command}{${name}}`);
         }
         followsStructuralHeading = block.level === 1;
-        appendBlocks(block.blocks ?? []);
+        appendBlocks(block.blocks ?? [], frontMatter);
         continue;
       }
 
@@ -272,7 +270,12 @@ export function buildLatex(doc) {
     }
   }
 
-  appendBlocks(doc.blocks ?? []);
+  const {front, body} = splitFrontMatter(doc.blocks);
+  appendBlocks(front, true);
+  pieces.push(String.raw`\maketableofcontents
+\clearpage`);
+  followsStructuralHeading = false;
+  appendBlocks(body);
   const source = [
     preamble,
     String.raw`\begin{document}`,

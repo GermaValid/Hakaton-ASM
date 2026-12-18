@@ -1,4 +1,4 @@
-import { forOutput, documentIndex, titleProfile, iuProfile } from './model.mjs';
+import { splitFrontMatter, forOutput, documentIndex, titleProfile, iuProfile } from './model.mjs';
 import { renderFormula } from './formula.mjs';
 import { bmstuCrest } from './crest.mjs';
 
@@ -312,7 +312,9 @@ export async function makePaper(doc) {
   const stage = document.createElement('div');
   stage.className = degree ? 'pagination-stage degree' : 'pagination-stage';
   document.body.append(stage);
-  const { sections, labels } = documentIndex(doc);
+  const {front:abstracts, body:entries} = splitFrontMatter(doc.blocks);
+  const {labels} = documentIndex(doc);
+  const {sections} = documentIndex({...doc,blocks:entries});
   const images = new Map();
   try {
     await Promise.all([collectImages(doc.blocks, images), document.fonts.ready]);
@@ -484,12 +486,12 @@ export async function makePaper(doc) {
     }
 
     const abstractPages=[];
-    let entries=doc.blocks;
-    if(doc.template==='rpz' && /^(реферат|аннотация)$/iu.test(entries[0]?.title?.trim())){
+    if (abstracts.length) {
       startPage();
-      walk(entries.slice(0,1));
+      walk(abstracts);
       abstractPages.push(...pages.splice(0));
-      entries=entries.slice(1);
+      for (const page of abstractPages)
+        for (const node of page.content.querySelectorAll('.print-section')) node.dataset.front = 'true';
     }
     if (entries.length) {
       startPage();
@@ -532,8 +534,7 @@ export async function makePaper(doc) {
       for(const [i,sheet] of degree.sheets.entries()) graphics.push(await graphicSheet(stage,doc,sheet,i,degree.sheets.length));
     }
     for (const [reference, sectionId] of pageReferences) {
-      const abstract=abstractPages.some(p=>Array.from(p.content.querySelectorAll('[data-section]')).some(h=>h.dataset.section===sectionId));
-      reference.textContent = chapterPages.get(sectionId) + (abstract?1:beforeBody);
+      reference.textContent = chapterPages.get(sectionId) + beforeBody;
     }
     const report = document.createDocumentFragment();
     for (const [index, { page }] of [title, ...front, ...abstractPages, ...tocPages, ...pages, ...graphics].entries()) {

@@ -66,3 +66,11 @@ for (const [name, template, titleCommand] of [
     ...assets.map(({ name, data }) => writeFile(join(directory, name), data)),
   ]);
 }
+
+for(const title of ['Реферат','Аннотация']){
+  const doc=makeDocument('rpz');
+  doc.blocks[0].title=title;
+  const {source}=buildLatex(doc);
+  assert(source.includes(title) && source.indexOf(title)<source.indexOf('\\maketableofcontents'));
+  assert(!source.includes('\\addcontentsline{toc}{rootsection}{'+title+'}'));
+}

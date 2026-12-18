@@ -18,7 +18,7 @@ const temp = await mkdtemp(join(tmpdir(), 'list-browser-'));
 const chrome = process.env.CHROME || 'google-chrome';
 const types = { html: 'text/html', mjs: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', webp:'image/webp' };
 const server = createServer(async (request, response) => {
-  const match = /^\/Hakaton-ASM\/(?:([a-z-]+\.(?:html|mjs|css|svg)|authors\/[a-z]+\.webp))?$/.exec(request.url.split("?")[0]);
+  const match = /^\/Hakaton-ASM\/(?:([a-z-]+\.(?:html|mjs|css|svg|webp)|authors\/[a-z]+\.webp))?$/.exec(request.url.split("?")[0]);
   if (!match) {
     response.writeHead(404).end();
     return;
@@ -132,6 +132,9 @@ try {
     const toc=pages[2];
     if(!pages[1].textContent.includes('Реферат') || !toc.querySelector('.print-toc-title'))throw Error('Front matter');
     if(root.textContent.includes('Основная часть')||!toc.textContent.includes('ПРИЛОЖЕНИЕ А'))throw Error('Headings');
+    if(toc.textContent.includes('Реферат') || toc.querySelector('.print-toc-page').textContent!=='4')throw Error('Abstract in TOC');
+    const xml=new TextDecoder().decode(buildWord(root));
+    if(xml.includes('Реферат') || !xml.includes('РЕФЕРАТ'))throw Error('Word abstract');
     for(const row of toc.querySelectorAll('.print-toc-row')){
       const page=pages[Number(row.lastChild.textContent)-1];
       if(!page?.textContent.includes(row.firstChild.textContent))throw Error('TOC '+row.textContent);
