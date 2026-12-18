@@ -1,0 +1,20 @@
+name: Check IU3 menu
+on:
+  push:
+    branches: [web]
+permissions:
+  contents: read
+jobs:
+  menu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test menu placement and reopening in Chrome
+        working-directory: integrations/iu3
+        run: |
+          node --check report-editor.js
+          node -e "require('./manifest.json')"
+          google-chrome --headless --no-sandbox --virtual-time-budget=1500 --dump-dom "file://$PWD/check.html" > "$RUNNER_TEMP/menu.html"
+          grep -Fq '<body data-result="passed">' "$RUNNER_TEMP/menu.html"

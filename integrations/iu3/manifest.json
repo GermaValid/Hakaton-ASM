@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "ИУ3 · Редактор отчётов",
+  "description": "Добавляет переход в «Лист» перед контактами в меню кафедры ИУ3.",
+  "version": "1.0.0",
+  "content_scripts": [{
+    "matches": ["https://www.itbmstu.ru/*", "https://itbmstu.ru/*"],
+    "js": ["report-editor.js"],
+    "run_at": "document_idle"
+  }]
+}

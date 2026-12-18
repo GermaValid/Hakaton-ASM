@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>Проверка меню ИУ3</title>
+<body>
+<footer><div><a href="/contacts/">Контакты</a></div></footer>
+<nav></nav>
+<script src="report-editor.js"></script>
+<script>
+(async () => {
+  const menu = document.querySelector('nav');
+  const next = () => new Promise(resolve => setTimeout(resolve,0));
+  for (let i=0;i<2;i++) {
+    menu.innerHTML='<div class="group"><a href="/projects/">Проекты студентов</a></div><div class="group"><a href="/contacts/">Контакты</a></div>';
+    await next();
+    menu.append(document.createElement('span'));
+    await next();
+    const card = menu.children[1];
+    if (document.querySelectorAll('[data-list-editor]').length!==1 ||
+        card.href!=='https://germavalid.github.io/Hakaton-ASM/' ||
+        card.target!=='_blank' || !card.relList.contains('noopener') ||
+        !card.textContent.includes('Редактор отчётов') ||
+        !card.nextElementSibling.querySelector('a[href="/contacts/"]')) throw Error('Ошибка меню');
+    menu.replaceChildren();
+    await next();
+  }
+  document.body.dataset.result='passed';
+})();
+</script>
+</body></html>
